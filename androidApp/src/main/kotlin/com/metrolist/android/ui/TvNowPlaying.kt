@@ -43,7 +43,7 @@ internal fun TvNowPlaying(title: String, image: String?, playing: Boolean, focus
         }
     }
     Box(Modifier.fillMaxWidth().zIndex(3f).then(if (hint) Modifier.fillMaxHeight().background(Color.Black.copy(alpha = .72f)) else Modifier)) {
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Surface(
                 modifier = Modifier.fillMaxWidth(.34f).height(56.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
                     .clip(RoundedCornerShape(16.dp)).clickable { settings.bridgeTvHintSeen = true; expand() },

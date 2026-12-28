@@ -547,6 +547,17 @@ fun StandardBottomPlayer(
     val isCasting by castConnection.collectAsState(PlayerState.castManager.state.value.isConnected)
     val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
+    val devices by DesktopDeviceConnect.manager.state.collectAsState()
+    val castOutput by remember {
+        PlayerState.castManager.state.map { it.device?.name?.takeIf { _ -> it.isConnected } }.distinctUntilChanged()
+    }.collectAsState(null)
+    val outputName = castOutput ?: devices.peers.firstOrNull {
+        it.id == deviceConnectState.targetId && it.id != devices.localDeviceId
+    }?.name
+    val senderName = deviceConnectState.controllerIds.firstNotNullOfOrNull { id ->
+        devices.peers.firstOrNull { it.id == id }?.name
+    }?.takeIf { deviceConnectState.targetId == devices.localDeviceId }
+    val routeLabel = com.metrolist.shared.ui.player.playbackRouteLabel(outputName, senderName)
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val playerMenu = rememberCursorContextMenuState()
     var showSleepDialog by remember { mutableStateOf(false) }
@@ -648,6 +659,7 @@ fun StandardBottomPlayer(
                         Spacer(Modifier.width(8.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
+                            if (routeLabel != null) Text(routeLabel, color = colorScheme.primary, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             val trackMarquee =
                                 rememberTrackMarquee(
                                     PlayerState.currentTrack?.id.orEmpty(),
@@ -852,6 +864,7 @@ fun StandardBottomPlayer(
                             Spacer(Modifier.width(8.dp))
 
                             Column(modifier = Modifier.weight(1f, fill = false)) {
+                                if (routeLabel != null) Text(routeLabel, color = colorScheme.primary, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 val trackMarquee =
                                     rememberTrackMarquee(
                                         PlayerState.currentTrack?.id.orEmpty(),

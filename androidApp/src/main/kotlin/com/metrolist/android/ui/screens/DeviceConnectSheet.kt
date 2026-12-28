@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
@@ -59,6 +60,10 @@ import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.StageCast
+import com.metrolist.android.playback.TvDisplayRoute
+import com.metrolist.shared.generated.resources.bridge_wireless
+import com.metrolist.shared.generated.resources.bridge_mirror
+import com.metrolist.shared.generated.resources.bridge_display_error
 import com.metrolist.shared.ui.player.StageStatus
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.cast.CastConnectionStatus
@@ -108,6 +113,25 @@ fun PlayerDeviceConnectSheet(
     onNavigateToIntegrations: () -> Unit,
 ) {
     val playerConnection = LocalPlayerConnection.current
+    var mirror by remember { mutableStateOf(false) }
+    val presentation = playerConnection?.presentationService
+    if (mirror && presentation != null) {
+        val activity = androidx.activity.compose.LocalActivity.current
+        androidx.compose.runtime.DisposableEffect(activity) {
+            val previous = activity?.requestedOrientation
+            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            onDispose { if (activity != null && previous != null) activity.requestedOrientation = previous }
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { mirror = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                com.metrolist.android.playback.StageScreen(presentation)
+            }
+        }
+        return
+    }
     val castState = playerConnection?.castState?.collectAsState()?.value ?: CastState()
     val castDevices =
         playerConnection
@@ -192,6 +216,43 @@ fun PlayerDeviceConnectSheet(
                     { playerConnection?.castTo(target) ?: Unit }
                 },
             )
+        }
+        if (!context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) &&
+            castState.status == CastConnectionStatus.DISCONNECTED && playbackState.sessionId == null
+        ) {
+            val displayManager = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+            var displays by remember { mutableStateOf(displayManager?.let(TvDisplayRoute::available).orEmpty()) }
+            androidx.compose.runtime.DisposableEffect(displayManager) {
+                val observer = object : android.hardware.display.DisplayManager.DisplayListener {
+                    override fun onDisplayAdded(id: Int) = refresh()
+                    override fun onDisplayChanged(id: Int) = refresh()
+                    override fun onDisplayRemoved(id: Int) = refresh()
+                    fun refresh() { displays = displayManager?.let(TvDisplayRoute::available).orEmpty() }
+                }
+                displayManager?.registerDisplayListener(observer, null)
+                onDispose { displayManager?.unregisterDisplayListener(observer) }
+            }
+            val error = stringResource(Res.string.bridge_display_error)
+            val connected = TvDisplayRoute.name.value
+            if (connected != null) {
+                FilledTonalButton(onClick = TvDisplayRoute::stop) { Text(stringResource(Res.string.disconnect_cast) + " · " + connected) }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
+                        }.onFailure { android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show() }
+                    }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.bridge_wireless)) }
+                    FilledTonalButton(onClick = { mirror = true }, enabled = presentation != null,
+                        modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.bridge_mirror)) }
+                }
+                displays.forEach { display ->
+                    TextButton(onClick = {
+                        if (presentation != null && TvDisplayRoute.open(presentation, display)) onDismissRequest()
+                        else android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
+                    }) { Text(display.name) }
+                }
+            }
         }
         ConnectedDevicesContent(
             modifier = Modifier.weight(1f),

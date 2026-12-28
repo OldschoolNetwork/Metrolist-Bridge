@@ -260,7 +260,8 @@ internal fun TabletPlayerContent(
         var expanded by remember { mutableStateOf(false) }
         val lyrics = uiState.isLyricsVisible
         val ink = textBackgroundColor
-        val receiver = platform.remotePlaybackName()
+        val receiver = playbackRouteLabel(castState.device?.name?.takeIf { castState.isConnected } ?: platform.remotePlaybackName(),
+            platform.playbackControllerName())
         val source = uiState.queueTitle?.removePrefix("♫ ")?.replace("\\n", "  ·  ")
         val active = LocalPlayerContentActive.current
         val overflow = remember { FocusRequester() }
@@ -297,9 +298,7 @@ internal fun TabletPlayerContent(
                         Text(currentSong?.title ?: stringResource(Res.string.unknown),
                             Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        TvDeckButton(if (isLiked) MetrolistIcons.Rounded.Favorite else MetrolistIcons.Rounded.FavoriteBorder,
-                            stringResource(if (isLiked) Res.string.unlike else Res.string.action_like), ink,
-                            selected = isLiked, onClick = onToggleLike)
+
                     }
                     PlayerArtistLine(
                         artists = currentSong?.artists, onNavigateToArtist = onNavigateToArtist, iterations = 0,
@@ -362,6 +361,8 @@ internal fun TabletPlayerContent(
                         expanded = expanded, onDismissRequest = { expanded = false },
                         modifier = Modifier.widthIn(min = 216.dp),
                     ) {
+                        DropdownMenuItem(text = { Text(stringResource(if (isLiked) Res.string.unlike else Res.string.action_like)) },
+                            onClick = { expanded = false; onToggleLike() })
                         DropdownMenuItem(text = { Text(stringResource(Res.string.sleep_timer)) },
                             onClick = { expanded = false; onShowSleepTimer() })
                         DropdownMenuItem(text = { Text(stringResource(Res.string.more_lyrics_options)) },

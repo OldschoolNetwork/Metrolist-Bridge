@@ -169,7 +169,9 @@ import androidx.compose.ui.zIndex
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.cast.CastState
-import com.metrolist.shared.generated.resources.bridge_playing_on
+import com.metrolist.shared.generated.resources.desktop_playing_on
+import com.metrolist.shared.generated.resources.settings_cast_title
+import com.metrolist.shared.generated.resources.source
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
@@ -911,7 +913,8 @@ fun PlayerScreen(
     val isPlaying =
         uiState.isPlaying ||
             (wantsPlayback && !castState.isConnected && (isPlaybackLoading || playbackResource == null))
-    val remoteName = platform.remotePlaybackName()
+    val remoteName = playbackRouteLabel(castState.device?.name?.takeIf { castState.isConnected } ?: platform.remotePlaybackName(),
+        platform.playbackControllerName())
     val linkedPlayer = platform.isDeviceConnectActive()
     var showDeviceConnectSheet by remember { mutableStateOf(false) }
     val openCastDialog = platform.rememberCastDialogLauncher { showDeviceConnectSheet = true }
@@ -1812,7 +1815,7 @@ fun PlayerScreen(
                                     androidx.compose.material3.TextButton(onClick = openCastDialog, modifier = Modifier.fillMaxWidth()) {
                                         Icon(MetrolistIcons.Filled.Cast, stringResource(Res.string.cast), Modifier.size(20.dp))
                                         if (remoteName != null)
-                                            Text(stringResource(Res.string.bridge_playing_on, remoteName),
+                                            Text(remoteName,
                                                 modifier = Modifier.padding(start = 8.dp), maxLines = 1)
                                     }
                                 }
@@ -3209,3 +3212,12 @@ internal fun WavePlayerHeading(title: String, tint: androidx.compose.ui.graphics
             color = tint, modifier = Modifier.playbackMarquee(iterations = 2, initialDelayMillis = 1800, velocity = 30.dp))
     }
 }
+
+@Composable
+fun playbackRouteLabel(output: String?, sender: String?): String? =
+    when {
+        !sender.isNullOrBlank() -> stringResource(Res.string.settings_cast_title) + "  ·  " +
+            stringResource(Res.string.source) + " — " + sender
+        !output.isNullOrBlank() -> stringResource(Res.string.desktop_playing_on, output)
+        else -> null
+    }

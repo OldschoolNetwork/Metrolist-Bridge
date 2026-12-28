@@ -1507,7 +1507,7 @@ fun MetrolistApp(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .padding(top = if (tvStrip) 70.dp else 0.dp)
+                                        .padding(top = if (tvStrip && !shouldShowTopBar) 64.dp else 0.dp)
                                         .onPreviewKeyEvent { e ->
                                             if (tvStrip && e.nativeKeyEvent.keyCode == Settings.shared.bridgeTvKey) {
                                                 if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {

@@ -3422,6 +3422,7 @@ class MusicService :
     }
 
     override fun onDestroy() {
+        TvDisplayRoute.stop()
         StageCast.stop()
         isDestroying = true
         isRunning = false

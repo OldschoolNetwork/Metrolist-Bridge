@@ -43,6 +43,9 @@ interface PlayerPlatform {
     fun remotePlaybackName(): String? = null
 
     @Composable
+    fun playbackControllerName(): String? = null
+
+    @Composable
     fun isTouchExplorationEnabled(): Boolean
 
     @Composable

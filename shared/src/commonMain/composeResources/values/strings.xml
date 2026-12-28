@@ -6084,4 +6084,7 @@
     <string name="bridge_tv_port">Connection port</string>
     <string name="bridge_tv_install_error">Installation failed. Check TV approval, ports, storage and release availability.</string>
     <string name="bridge_tv_installed">Installed. Open Metrolist on TV and choose Receive profile.</string>
+    <string name="bridge_wireless">Miracast · Connect TV</string>
+    <string name="bridge_mirror">Full-screen TV player</string>
+    <string name="bridge_display_error">Open wireless display in system settings, then select your TV or use the full-screen player for screen mirroring.</string>
 </resources>

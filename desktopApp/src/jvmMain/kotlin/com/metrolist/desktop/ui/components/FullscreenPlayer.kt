@@ -133,6 +133,10 @@ private fun PlaybackSourceHeader(color: Color, modifier: Modifier = Modifier) {
     }?.name
     val localName = remember(Settings.shared.deviceConnectDeviceName) { localDeviceDisplayName() }
     val output = castName ?: peerName ?: localName
+    val session by manager.remote.state.collectAsState()
+    val sender = session.controllerIds.firstNotNullOfOrNull { id ->
+        devices.peers.firstOrNull { it.id == id }?.name
+    }?.takeIf { outputId == devices.localDeviceId }
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -156,7 +160,7 @@ private fun PlaybackSourceHeader(color: Color, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = stringResource(Res.string.desktop_playing_on, output),
+                text = com.metrolist.shared.ui.player.playbackRouteLabel(output, sender).orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -1,3 +1,8 @@
+# Metrolist Bridge 14.1.0-bridge.18
+
+- TV header player and a like action in the menu. Playback source and receiver labels.
+- External display support, a landscape player for system screen mirroring and a compatibility profile for older Chromecast devices.
+
 # Metrolist Bridge 14.1.0-bridge.17
 
 - Device discovery no longer takes over playback. The audio device can run AutoMix during a remote session.

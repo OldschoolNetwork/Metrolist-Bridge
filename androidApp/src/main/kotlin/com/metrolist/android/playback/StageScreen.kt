@@ -118,13 +118,18 @@ internal fun StageScreen(service: MusicService) {
             ) {
                 Image(painterResource(Res.drawable.logo), null, Modifier.size(38.dp))
                 Text(stringResource(Res.string.app_name), color = textColor, style = type.headlineSmall, fontWeight = FontWeight.Bold)
+                val localName = com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.state.value.localDeviceName
+                    .removePrefix("♫ ").ifBlank { android.os.Build.MODEL }
+                Text(
+                    com.metrolist.shared.ui.player.playbackRouteLabel(null, localName).orEmpty(),
+                    Modifier.weight(1f), color = textColor.copy(alpha = .82f), style = type.titleMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 if (!wave.isNullOrBlank()) {
                     Spacer(Modifier.width(4.dp))
                     Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = .25f)))
                     Pulse(playing, palette.primary)
                     Text(wave, Modifier.weight(1f), color = textColor, style = type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
                 if (shuffle) Status(MetrolistIcons.Filled.Shuffle, stringResource(Res.string.shuffle))
                 if (repeat == Player.REPEAT_MODE_ONE) {

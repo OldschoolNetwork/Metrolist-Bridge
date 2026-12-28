@@ -113,7 +113,19 @@ class AndroidPlayerPlatform(
         val manager = AndroidDeviceConnect.manager
         val remote by manager.remote.state.collectAsState()
         val state by manager.state.collectAsState()
-        return state.peers.firstOrNull { it.id == remote.targetId }?.name?.removePrefix("♫ ")
+        val stage by com.metrolist.android.playback.StageCast.state.collectAsState()
+        if (stage.isConnected) return stage.device?.name
+        com.metrolist.android.playback.TvDisplayRoute.name.value?.let { return it }
+        return state.peers.firstOrNull { it.id == remote.targetId && it.id != state.localDeviceId }?.name?.removePrefix("♫ ")
+    }
+
+    @Composable
+    override fun playbackControllerName(): String? {
+        val manager = AndroidDeviceConnect.manager
+        val remote by manager.remote.state.collectAsState()
+        val state by manager.state.collectAsState()
+        if (remote.sessionId == null || remote.targetId != state.localDeviceId) return null
+        return remote.controllerIds.firstNotNullOfOrNull { id -> state.peers.firstOrNull { it.id == id }?.name }?.removePrefix("♫ ")
     }
 
     @Composable

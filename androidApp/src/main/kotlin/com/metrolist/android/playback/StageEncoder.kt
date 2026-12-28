@@ -28,10 +28,10 @@ import java.nio.ByteOrder
 import kotlinx.coroutines.*
 
 /** A private display showing only our Compose presentation. Never mirrors the handset. */
-private class StageWindow(
+internal class StageWindow(
     service: MusicService,
-    display: VirtualDisplay,
-) : Presentation(service, display.display), SavedStateRegistryOwner, ViewModelStoreOwner, OnBackPressedDispatcherOwner {
+    display: android.view.Display,
+) : Presentation(service, display), SavedStateRegistryOwner, ViewModelStoreOwner, OnBackPressedDispatcherOwner {
     private val owner = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = owner
     private val controller = SavedStateRegistryController.create(this)
@@ -71,6 +71,7 @@ private class StageWindow(
     }
 
     fun destroy() {
+        if (owner.currentState == Lifecycle.State.DESTROYED) return
         content.removeCallbacks(refresh)
         content.disposeComposition()
         owner.currentState = Lifecycle.State.DESTROYED
@@ -145,7 +146,7 @@ internal class StageEncoder(private val service: MusicService, private val hls: 
             val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
             val screen = checkNotNull(manager.createVirtualDisplay("Metrolist TV", size.width, size.height, size.density, target, flags))
             display = screen
-            window = StageWindow(service,screen).also { it.present() }
+            window = StageWindow(service,screen.display).also { it.present() }
         }
         startUs = System.nanoTime()/1000
         launch(Dispatchers.IO) { encodeSound(audio) }

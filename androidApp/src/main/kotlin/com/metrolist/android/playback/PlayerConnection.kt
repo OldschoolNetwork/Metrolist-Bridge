@@ -200,6 +200,7 @@ class PlayerConnection(
     }
 
     private var musicService: MusicService? = null
+    internal val presentationService: MusicService? get() = musicService
     val playbackCommandGeneration: Long get() = musicService?.playbackCommandGeneration ?: 0L
 
     @OptIn(ExperimentalCoroutinesApi::class)

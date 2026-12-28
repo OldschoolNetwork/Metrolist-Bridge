@@ -19,14 +19,14 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 
 /** Live HLS for one selected receiver. Neither artwork nor PCM nor TS fragments touch storage. */
-internal class StageHls(local: InetAddress, private val receiver: InetAddress) : Closeable {
+internal class StageHls(local: InetAddress, private val receiver: InetAddress, private val legacyCast: Boolean = false) : Closeable {
     private data class Frame(val bytes: ByteArray, val time: Long, val video: Boolean, val key: Boolean = false)
     private data class Segment(val index: Long, val startMs: Long, val seconds: Double, val bytes: ByteArray)
     private val path = "/" + ByteArray(24).also { SecureRandom().nextBytes(it) }
         .joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') } + "/"
     private val host = checkNotNull(local.hostAddress).substringBefore('%').let { if (':' in it) "[$it]" else it }
     private val server = ServerSocket(0, 8, local).apply { soTimeout = 1000 }
-    val url = "http://$host:" + server.localPort + path + "stage.m3u8"
+    val url = "http://$host:" + server.localPort + path + if (legacyCast) "live.m3u8" else "stage.m3u8"
     @Volatile private var variant = "BANDWIDTH=6500000"
     private var epochMs = 0L
     @Volatile private var firstFrameNs = 0L
@@ -42,7 +42,7 @@ internal class StageHls(local: InetAddress, private val receiver: InetAddress) :
     }
     @Volatile private var closed = false
     @Volatile private var published = emptyList<Segment>()
-    val ready: Boolean get() = !closed && published.size >= 3 && published.sumOf { it.seconds } >= 3.0
+    val ready: Boolean get() = !closed && published.size >= 3 && published.sumOf { it.seconds } >= (if (legacyCast) 5.5 else 3.0)
 
     private val served = java.util.concurrent.atomic.AtomicInteger()
     val servedSegments: Int get() = served.get()
@@ -190,14 +190,14 @@ internal class StageHls(local: InetAddress, private val receiver: InetAddress) :
         // Keep the seekable range stable for Cast's native progress display.
         var first = segments.lastIndex
         var seconds = segments.last().seconds
-        while (first > 0 && seconds < 3.5) seconds += segments[--first].seconds
+        while (first > 0 && seconds < (if (legacyCast) 8.0 else 3.5)) seconds += segments[--first].seconds
         val window = segments.subList(first, segments.size)
         return buildString {
             append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n")
             append("#EXT-X-MEDIA-SEQUENCE:").append(window.first().index).append('\n')
-            append("#EXT-X-START:TIME-OFFSET=-1.8,PRECISE=NO\n")
-            append("#EXT-X-INDEPENDENT-SEGMENTS\n")
-            append("#EXT-X-PROGRAM-DATE-TIME:").append(java.time.Instant.ofEpochMilli(epochMs + window.first().startMs)).append('\n')
+            if (!legacyCast) append("#EXT-X-START:TIME-OFFSET=-1.8,PRECISE=NO\n")
+            if (!legacyCast) append("#EXT-X-INDEPENDENT-SEGMENTS\n")
+            if (!legacyCast) append("#EXT-X-PROGRAM-DATE-TIME:").append(java.time.Instant.ofEpochMilli(epochMs + window.first().startMs)).append('\n')
             window.forEach {
                 append("#EXTINF:").append(String.format(Locale.ROOT, "%.6f", it.seconds)).append(",\n")
                 append(it.index).append(".ts\n")
@@ -242,7 +242,7 @@ internal class StageHls(local: InetAddress, private val receiver: InetAddress) :
             "live.m3u8" -> playlist(items)
             else -> items.firstOrNull { name == it.index.toString() + ".ts" }?.bytes ?: return reply("404 Not Found", 0)
         }
-        val type = if (manifest) "application/vnd.apple.mpegurl" else "video/mp2t"
+        val type = if (!manifest) "video/mp2t" else if (legacyCast) "application/x-mpegURL" else "application/vnd.apple.mpegurl"
         var extra = "Content-Type: $type\r\nAccept-Ranges: bytes\r\n"
         val range = headers.firstOrNull { it.startsWith("Range:", ignoreCase = true) }
         var first = 0

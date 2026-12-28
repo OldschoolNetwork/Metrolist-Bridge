@@ -59,11 +59,11 @@ internal object StageCast {
                     check(!source.isAnyLocalAddress && !source.isLoopbackAddress)
                     source to ip
                 }
-                withContext(Dispatchers.IO) { server = StageHls(local,receiver) }
-                val hls = checkNotNull(server)
                 val model = device.model?.takeIf { it.isNotBlank() } ?: device.name
                 val compact = model.contains("Chromecast", ignoreCase = true) &&
                     !model.contains("Google TV", ignoreCase = true) && !model.contains("Ultra", ignoreCase = true)
+                withContext(Dispatchers.IO) { server = StageHls(local, receiver, compact) }
+                val hls = checkNotNull(server)
                 val stream = StageEncoder(service,hls,compact).also { encoder = it }
                 // An existing Cast handoff owns the remote clock. End it before
                 // starting our local decks and preserve the listening position.
@@ -100,8 +100,8 @@ internal object StageCast {
                         }
                     }
                     try {
-                        withTimeout(15000) { while (!hls.ready) delay(70) }
-                        withTimeout(24000) { cast.open(hls.url,service.applicationInfo.loadLabel(service.packageManager).toString()) }
+                        withTimeout(if (compact) 25000L else 15000L) { while (!hls.ready) delay(70) }
+                        withTimeout(if (compact) 36000L else 24000L) { cast.open(hls.url,service.applicationInfo.loadLabel(service.packageManager).toString()) }
                         ensureActive()
                         val levelsJob = launch { for (level in levels) cast.volume(level) }
                         var playingOnTV: Boolean? = null
