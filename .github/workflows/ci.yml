@@ -1,11 +1,18 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # Main is verified once a day, which also refreshes the Gradle caches PRs read. Releases dispatch CI on main.
+  schedule:
+    - cron: '0 2 * * *'
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      diff_base:
+        description: Select checks from the diff against this commit, as on a pull request
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -17,12 +24,14 @@ concurrency:
 jobs:
   changes:
     name: Select checks and repository checks
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     outputs:
       android: ${{ steps.paths.outputs.android }}
       desktop: ${{ steps.paths.outputs.desktop }}
       ios: ${{ steps.paths.outputs.ios }}
+      ios-specific: ${{ steps.paths.outputs.ios-specific }}
       shared-only: ${{ steps.paths.outputs.shared-only }}
     steps:
       - name: Check out repository history
@@ -41,6 +50,7 @@ jobs:
           python3 scripts/check_compose_resource_escapes.py
           python3 scripts/test_compose_resource_escapes.py
           python3 scripts/check_translation_mechanics.py
+          python3 scripts/check_released_schemas.py
           python3 scripts/test_translation_mechanics.py
           python3 scripts/test_hooks.py
           python3 scripts/test_build_ios.py
@@ -51,7 +61,12 @@ jobs:
           python3 scripts/test_linux_appimage_apprun.py
           python3 scripts/test_distribution.py
           python3 scripts/test_generate_altstore_source.py
+          python3 scripts/test_update_ai_models.py
           python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
+      - name: Check store descriptions
+        if: github.event_name == 'pull_request'
+        # The checked-out merge commit's first parent is the base branch.
+        run: python3 scripts/check_store_listings.py HEAD^1
 
   android:
     name: Android
@@ -60,7 +75,7 @@ jobs:
     uses: ./.github/workflows/reusable-android-build.yml
     with:
       variant: debug
-      assemble: ${{ github.event_name != 'push' }}
+      assemble: ${{ github.event_name != 'schedule' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
@@ -79,7 +94,7 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/reusable-desktop-verify.yml
     with:
-      compile: ${{ github.event_name != 'push' }}
+      compile: ${{ github.event_name != 'schedule' }}
       shared-only: ${{ needs.changes.outputs.shared-only == 'true' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
@@ -92,7 +107,8 @@ jobs:
   ios:
     name: iOS
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    # macOS minutes cost ten times Linux ones, so PRs that only touch common code leave iOS to the daily run.
+    if: needs.changes.outputs.ios == 'true' && ((github.event_name != 'pull_request' && !inputs.diff_base) || needs.changes.outputs.ios-specific == 'true')
     uses: ./.github/workflows/reusable-ios-build.yml
     with:
       cache-read-only: ${{ github.event_name == 'pull_request' }}
