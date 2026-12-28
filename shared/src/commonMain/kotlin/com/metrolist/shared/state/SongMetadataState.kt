@@ -1,6 +1,8 @@
 package com.metrolist.shared.state
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import com.metrolist.shared.model.canSwitchToAudioTrack
 import androidx.compose.runtime.collectAsState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistTiny
@@ -172,7 +174,23 @@ object SongMetadataState {
     }
 
     @Composable
-    fun displayed(song: SongItem): SongItem = apply(song, snapshot.collectAsState().value)
+    fun displayed(song: SongItem): SongItem {
+        val current = apply(song, snapshot.collectAsState().value)
+        if (!song.canSwitchToAudioTrack || trackArtwork == null) return current
+        val match = produceState<SongItem?>(null, song.id, song.musicVideoType) {
+            value = null
+            value = trackArtwork?.invoke(song)
+        }.value ?: return current
+        if (match.id == song.id) return current
+        return current.copy(
+            title = current.customTitle ?: match.title,
+            artists = if (current.customArtist == null) match.artists else current.artists,
+            album = match.album ?: current.album,
+            thumbnail = match.thumbnail ?: current.thumbnail,
+        )
+    }
+
+    var trackArtwork: (suspend (SongItem) -> SongItem?)? = null
 
     fun apply(song: SongItem): SongItem = apply(song, synchronized(snapshotLock) { snapshot.value })
 

@@ -55,6 +55,7 @@ internal fun Material3MenuGroupItem(
 ) {
     val shape =
         when {
+            item.pill -> RoundedCornerShape(50)
             count == 1 -> ComponentShapes.MenuGroupShape
             index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
             index == count - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
@@ -135,4 +136,5 @@ data class Material3MenuItemData(
     val onClick: (() -> Unit)? = null,
     val cardColors: CardColors? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
+    val pill: Boolean = false,
 )

@@ -585,4 +585,13 @@
     <string name="lastfm_service_error">Prijava na Last.fm nije dostupna. Pokušajte ponovno kasnije.</string>
     <string name="song_cache_location_custom">Prilagođena mapa</string>
     <string name="song_cache_location_custom_desc">Prilagođena mapa odabrana putem Storage Access Frameworka</string>
+    <string name="bridge_wave">Moj val</string>
+    <string name="bridge_mixing">Miksanje</string>
+    <string name="bridge_wave_summary">Omiljene i nove pjesme</string>
+    <string name="bridge_wave_empty">Dodajte pjesme u omiljene ili ponovite slušanje</string>
+    <string name="bridge_familiar">Poznato</string>
+    <string name="bridge_balance">Ravnoteža</string>
+    <string name="bridge_discover">Otkrij</string>
+    <string name="bridge_limit">Najdulje trajanje (min)</string>
+    <string name="bridge_all_albums">Preuzmi sve albume</string>
 </resources>

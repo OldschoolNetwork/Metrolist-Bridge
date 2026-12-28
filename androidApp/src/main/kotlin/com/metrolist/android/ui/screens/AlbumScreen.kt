@@ -255,6 +255,15 @@ fun AlbumScreen(
         val selectedSongs = songs.filter { selection.isSelected(occurrenceKey(it)) }
         val allIds = songs.mapTo(mutableSetOf(), ::occurrenceKey)
         SongSelectionControls(
+            extraActions = { close ->
+                val snapshot = selectedSongs.toList()
+                if (snapshot.none { !it.isLocal }) emptyList() else
+                    com.metrolist.android.ui.menu.bridgeActions(
+                        com.metrolist.shared.model.PlaylistItem(id = "auto:selection_" + snapshot.hashCode(),
+                            title = snapshot.size.toString() + " · MP3", thumbnail = null),
+                        close,
+                    ) { snapshot }
+            },
             selectedCount = selectedSongs.size,
             selectedSongs = selectedSongs,
             onPlay = { playQueue(selectedSongs, 0, selectedOnly = true) },

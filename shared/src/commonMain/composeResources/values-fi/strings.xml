@@ -2237,4 +2237,13 @@
     <string name="theme_palette_content">Sisältö</string>
     <string name="settings_more_options">Muut asetukset</string>
     <string name="appearance_floating_bottom_nav">Kelluva navigointipalkki</string>
+    <string name="bridge_wave">Oma aalto</string>
+    <string name="bridge_mixing">Miksaus</string>
+    <string name="bridge_wave_summary">Suosikit ja uudet löydöt</string>
+    <string name="bridge_wave_empty">Tykkää kappaleista tai kuuntele uudelleen</string>
+    <string name="bridge_familiar">Tutut</string>
+    <string name="bridge_balance">Tasapaino</string>
+    <string name="bridge_discover">Löydä</string>
+    <string name="bridge_limit">Enimmäiskesto (min)</string>
+    <string name="bridge_all_albums">Lataa kaikki albumit</string>
 </resources>

@@ -917,4 +917,13 @@
     <string name="settings_resume_prompt_summary">App shuru hone par bachayi hui queue fir chalane se pehle poochhe</string>
     <string name="settings_player_layout_summary">Cover aur playback controls ki jagah badle</string>
     <string name="settings_filter_q_summary">Q chune hue filter ki chaudai ya resonance ko niyantrit karta hai</string>
+    <string name="bridge_wave">Meri lehar</string>
+    <string name="bridge_mixing">Mix ho raha hai</string>
+    <string name="bridge_wave_summary">Pasand aur nayi khoj</string>
+    <string name="bridge_wave_empty">Gaane like karein ya dobara sunein</string>
+    <string name="bridge_familiar">Jaane-pehchaane</string>
+    <string name="bridge_balance">Santulan</string>
+    <string name="bridge_discover">Khoj</string>
+    <string name="bridge_limit">Adhiktam samay (min)</string>
+    <string name="bridge_all_albums">Sabhi album download karein</string>
 </resources>

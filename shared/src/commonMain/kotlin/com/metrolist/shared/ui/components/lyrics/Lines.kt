@@ -903,12 +903,12 @@ internal fun InlineLyricsLine(
 
     val bodyStyle = MaterialTheme.typography.bodyLarge
     val mainStyle =
-        remember(lyricsTextSize, lyricsLineSpacing, hasJoiningScript, visualAlignment, isRtlContent, bodyStyle) {
+        remember(Settings.shared.bridgeLyricWeight, Settings.shared.bridgeLetterSpacing, lyricsTextSize, lyricsLineSpacing, hasJoiningScript, visualAlignment, isRtlContent, bodyStyle) {
             TextStyle(
                 fontSize = lyricsTextSize.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(Settings.shared.bridgeLyricWeight.toInt().coerceIn(100, 900)),
                 lineHeight = (lyricsTextSize * lyricsLineSpacing).sp,
-                letterSpacing = if (hasJoiningScript) 0.sp else (-0.5).sp,
+                letterSpacing = if (hasJoiningScript) 0.sp else Settings.shared.bridgeLetterSpacing.coerceIn(-1f, 3f).sp,
                 textAlign = visualAlignment,
                 textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
                 fontFamily = bodyStyle.fontFamily,

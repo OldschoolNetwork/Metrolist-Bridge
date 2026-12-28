@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -59,8 +61,10 @@ fun PlayerMenuActionGroup(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         actions.forEachIndexed { index, action ->
+            val checked = action.selected == true
             val shape =
                 when {
+                    checked -> RoundedCornerShape(50)
                     actions.size == 1 -> RoundedCornerShape(28.dp)
                     index == 0 -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
                     index == actions.lastIndex -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
@@ -72,6 +76,7 @@ fun PlayerMenuActionGroup(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .semantics { action.selected?.let { selected = it } }
                         .animateContentSize()
                         .alpha(if (action.enabled) 1f else 0.6f)
                         .tvFocusHighlight(shape)
@@ -79,7 +84,8 @@ fun PlayerMenuActionGroup(
                 shape = shape,
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
@@ -109,6 +115,10 @@ fun PlayerMenuActionGroup(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+                    if (checked) {
+                        Spacer(Modifier.width(12.dp))
+                        Icon(MetrolistIcons.Filled.Check, contentDescription = null, modifier = Modifier.size(22.dp))
                     }
                 }
             }

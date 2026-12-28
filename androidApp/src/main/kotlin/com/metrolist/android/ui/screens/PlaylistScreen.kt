@@ -653,6 +653,15 @@ fun PlaylistScreen(
     val selectionBar: @Composable () -> Unit = {
         val displayedKeys = displayedSongs.map(::occurrenceKey)
         SongSelectionControls(
+            extraActions = { close ->
+                val snapshot = selectedSongs.toList()
+                if (snapshot.none { !it.isLocal }) emptyList() else
+                    com.metrolist.android.ui.menu.bridgeActions(
+                        com.metrolist.shared.model.PlaylistItem(id = "auto:selection_" + snapshot.hashCode(),
+                            title = snapshot.size.toString() + " · MP3", thumbnail = null),
+                        close,
+                    ) { snapshot }
+            },
             selectedCount = selectedSongs.size,
             selectedSongs = selectedSongs,
             onPlay = { playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title, finite = true) },

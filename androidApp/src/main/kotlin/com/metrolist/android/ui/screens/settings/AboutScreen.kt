@@ -41,6 +41,7 @@ fun AndroidAboutScreen(
     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
 
     AboutScreen(
+        afterHeader = { music.bridge.BridgeNotesButton() },
         logo = painterResource(Res.drawable.logo),
         appName = stringResource(Res.string.app_name),
         version = BuildConfig.VERSION_NAME,

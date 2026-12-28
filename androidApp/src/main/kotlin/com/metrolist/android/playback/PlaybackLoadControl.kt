@@ -38,10 +38,12 @@ private class PlaybackLoadControl(
         false,
         emptyMap(),
     ) {
+    private var audioOnly = false
     private var usesAudioBursts = false
     private var loadingAudioBurst = false
 
     override fun onPrepared(playerId: PlayerId) {
+        audioOnly = false
         usesAudioBursts = false
         loadingAudioBurst = false
         super.onPrepared(playerId)
@@ -59,15 +61,23 @@ private class PlaybackLoadControl(
                 .mediaItem.localConfiguration
                 ?.uri
                 ?.scheme
-        usesAudioBursts =
-            scheme in listOf("http", "https") &&
+        audioOnly =
             trackSelections.any { it?.trackGroup?.type == C.TRACK_TYPE_AUDIO } &&
-            trackSelections.none { it?.trackGroup?.type == C.TRACK_TYPE_VIDEO }
+                trackSelections.none { it?.trackGroup?.type == C.TRACK_TYPE_VIDEO }
+        usesAudioBursts = audioOnly && scheme in listOf("http", "https")
         loadingAudioBurst = false
         super.onTracksSelected(parameters, trackGroups, trackSelections)
     }
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        // The same Wi-Fi link supplies the track and sends the TV video. Keep
+        // enough audio ahead for radio power-saving and transient HLS traffic.
+        if (audioOnly && StageAudio.active) {
+            val capReached = getAllocator(parameters.playerId).totalBytesAllocated >= 4 * 1024 * 1024
+            val refillUntilUs = if (loadingAudioBurst) 90_000_000L else 55_000_000L
+            loadingAudioBurst = !capReached && parameters.bufferedDurationUs < refillUntilUs
+            return loadingAudioBurst
+        }
         if (!usesAudioBursts) return super.shouldContinueLoading(parameters)
         val byteBudgetReached = getAllocator(parameters.playerId).totalBytesAllocated >= playbackTargetBufferBytes(false)
         val refillDurationUs =

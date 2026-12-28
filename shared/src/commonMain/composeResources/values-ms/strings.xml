@@ -1234,4 +1234,13 @@
     <string name="device_connect_signed_out_pairing">Anda telah log keluar. Bandingkan kod gandingan pada kedua-dua peranti sebelum meluluskan.</string>
     <string name="device_connect_account_unresolved">Identiti akaun tidak tersedia. Log masuk sekali lagi pada kedua-dua peranti dan pilih saluran YouTube yang sama.</string>
     <string name="device_connect_pair">Pasangan</string>
+    <string name="bridge_wave">Gelombang saya</string>
+    <string name="bridge_mixing">Mengadun</string>
+    <string name="bridge_wave_summary">Kegemaran dan lagu baharu</string>
+    <string name="bridge_wave_empty">Sukai lagu atau dengar semula</string>
+    <string name="bridge_familiar">Biasa</string>
+    <string name="bridge_balance">Seimbang</string>
+    <string name="bridge_discover">Teroka</string>
+    <string name="bridge_limit">Tempoh maksimum (min)</string>
+    <string name="bridge_all_albums">Muat turun semua album</string>
 </resources>

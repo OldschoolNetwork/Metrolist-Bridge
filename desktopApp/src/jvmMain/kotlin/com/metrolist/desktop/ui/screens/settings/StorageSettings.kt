@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +31,20 @@ import com.metrolist.desktop.utils.pickDesktopDirectory
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.animated_artwork_cache
+import com.metrolist.shared.generated.resources.auto_download_on_like
+import com.metrolist.shared.generated.resources.bridge_delete_unlike
+import com.metrolist.shared.generated.resources.bridge_embed
+import com.metrolist.shared.generated.resources.bridge_export_mp3
+import com.metrolist.shared.generated.resources.bridge_like_download
+import com.metrolist.shared.generated.resources.bridge_mp3_artist
+import com.metrolist.shared.generated.resources.bridge_mp3_fail
+import com.metrolist.shared.generated.resources.bridge_mp3_saved
+import com.metrolist.shared.generated.resources.bridge_queued
 import com.metrolist.shared.generated.resources.cache_size_warning_message
 import com.metrolist.shared.generated.resources.cache_size_warning_title
 import com.metrolist.shared.generated.resources.cached_resolutions
 import com.metrolist.shared.generated.resources.calculating
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.change_folder
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.clear_all_downloads
@@ -334,6 +345,7 @@ fun StorageSettingsScreen(
                         if (!busy) {
                             confirmation =
                                 StorageConfirmation(clearDownloads, clearDownloadsMessage) {
+                                    DownloadManager.mp3Exports.cancelAndAwait()
                                     withContext(Dispatchers.IO) { DownloadManager.clearAllDownloads() }
                                 }
                         }
@@ -406,7 +418,7 @@ fun StorageSettingsScreen(
                     },
                 )
             }
-            DesktopStorageSection(downloadsTitle, listOf("download", "storage", "directory", "folder", "path")) {
+            DesktopStorageSection(downloadsTitle, listOf("download", "storage", "directory", "folder", "path", "mp3", "like")) {
                 StorageSettingRow(
                     stringResource(Res.string.downloaded_songs),
                     settingsPageSubtitle(stringResource(Res.string.library_offline_songs), "${sizeLabel(usage?.downloads)}/$unlimited"),
@@ -414,6 +426,7 @@ fun StorageSettingsScreen(
                     onClick = onNavigateToDownloads,
                 )
                 StorageSettingRow(stringResource(Res.string.download_location), usage?.directory ?: calculating)
+                DesktopDownloadOptions(busy)
                 val selectTitle = stringResource(Res.string.select_download_directory)
                 StorageSettingRow(
                     stringResource(Res.string.change_folder),
@@ -518,6 +531,60 @@ fun StorageSettingsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun DesktopDownloadOptions(busy: Boolean) {
+    val settings = Settings.shared
+    val exports = DownloadManager.mp3Exports
+    val progress by exports.progress.collectAsState()
+    val entries by DownloadManager.downloadedFiles.collectAsState()
+    val exporting = progress.pending > 0
+
+    @Composable
+    fun toggle(
+        label: StringResource,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit,
+    ) {
+        StorageSettingRow(
+            title = stringResource(label),
+            checked = checked,
+            enabled = !busy,
+            onClick = { onChange(!checked) },
+            trailingContent = { Switch(checked, onCheckedChange = null) },
+        )
+    }
+
+    toggle(Res.string.auto_download_on_like, settings.autoDownloadOnLike) { settings.autoDownloadOnLike = it }
+    toggle(Res.string.bridge_like_download, settings.bridgeLikeDownloads) { settings.bridgeLikeDownloads = it }
+    toggle(Res.string.bridge_delete_unlike, settings.bridgeDeleteOnUnlike) { settings.bridgeDeleteOnUnlike = it }
+    toggle(Res.string.bridge_export_mp3, settings.bridgeExportMp3) { settings.bridgeExportMp3 = it }
+    toggle(Res.string.bridge_embed, settings.bridgeEmbedLyrics) { settings.bridgeEmbedLyrics = it }
+
+    val title = stringResource(Res.string.bridge_mp3_artist)
+    val status =
+        when {
+            exporting -> stringResource(Res.string.bridge_queued, progress.pending)
+            progress.failedTitle != null -> stringResource(Res.string.bridge_mp3_fail, progress.failedTitle.orEmpty())
+            progress.saved > 0 -> stringResource(Res.string.bridge_mp3_saved)
+            else -> null
+        }
+    StorageSettingRow(
+        title = if (exporting) stringResource(Res.string.cancel) + " · " + title else title,
+        subtitle = listOfNotNull(status, exports.folder.absolutePath).joinToString("\n"),
+        enabled = !busy && (exporting || entries.isNotEmpty()),
+        onClick = {
+            if (exporting) {
+                exports.cancel()
+            } else {
+                exports.enqueue(entries.filter { DownloadManager.isDownloaded(it.songId) })
+            }
+        },
+        trailingContent = {
+            Icon(if (exporting) MetrolistIcons.Outlined.Close else MetrolistIcons.Outlined.Download, contentDescription = null)
+        },
+    )
 }
 
 @Composable

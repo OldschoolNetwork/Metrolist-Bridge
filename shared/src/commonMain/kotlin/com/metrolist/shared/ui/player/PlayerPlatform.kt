@@ -40,6 +40,9 @@ interface PlayerPlatform {
     fun isDeviceConnectActive(): Boolean
 
     @Composable
+    fun remotePlaybackName(): String? = null
+
+    @Composable
     fun isTouchExplorationEnabled(): Boolean
 
     @Composable
@@ -111,6 +114,7 @@ interface PlayerPlatform {
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
         onShowLyricsOffset: () -> Unit,
+        castAction: PlayerMenuAction?,
     )
 
     @Composable

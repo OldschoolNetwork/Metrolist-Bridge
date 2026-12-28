@@ -2490,4 +2490,13 @@
     <string name="desktop_minimize_to_tray_desc">Menutup jendela akan memperkecil Metrolist ke tray</string>
     <string name="desktop_tray_toggle_on_click">Sembunyikan atau tampilkan saat klik di tray</string>
     <string name="desktop_tray_toggle_on_click_desc">Klik kiri ikon tray akan membuka atau menutup jendela Metrolist</string>
+    <string name="bridge_wave">Gelombang saya</string>
+    <string name="bridge_mixing">Memadukan</string>
+    <string name="bridge_wave_summary">Favorit dan temuan baru</string>
+    <string name="bridge_wave_empty">Sukai lagu atau dengarkan lagi</string>
+    <string name="bridge_familiar">Dikenal</string>
+    <string name="bridge_balance">Seimbang</string>
+    <string name="bridge_discover">Jelajahi</string>
+    <string name="bridge_limit">Durasi maksimal (min)</string>
+    <string name="bridge_all_albums">Unduh semua album</string>
 </resources>

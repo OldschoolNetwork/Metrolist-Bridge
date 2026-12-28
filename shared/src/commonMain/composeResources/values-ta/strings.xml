@@ -425,4 +425,13 @@
     <string name="lastfm_service_error">Last.fm இல் உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.</string>
     <string name="song_cache_location_custom">தனிப்பயன் கோப்புறை</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework மூலம் தேர்ந்தெடுக்கப்பட்ட தனிப்பயன் கோப்புறை</string>
+    <string name="bridge_wave">எனது அலை</string>
+    <string name="bridge_mixing">கலக்கிறது</string>
+    <string name="bridge_wave_summary">பிடித்தவை மற்றும் புதியவை</string>
+    <string name="bridge_wave_empty">விருப்பம் தெரிவிக்கவும் அல்லது மீண்டும் கேட்கவும்</string>
+    <string name="bridge_familiar">பழக்கமானவை</string>
+    <string name="bridge_balance">சமநிலை</string>
+    <string name="bridge_discover">கண்டறி</string>
+    <string name="bridge_limit">அதிகபட்ச நேரம் (min)</string>
+    <string name="bridge_all_albums">அனைத்து ஆல்பங்களையும் பதிவிறக்கு</string>
 </resources>

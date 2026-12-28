@@ -244,6 +244,17 @@ interface SongDao {
     )
     fun quickPicks(now: Long = Clock.System.now().toEpochMilliseconds()): Flow<List<Song>>
 
+    @Query(
+        """SELECT songId, COUNT(*) AS plays,
+            SUM(CASE WHEN playTime >= song.duration * 600 THEN 1 ELSE 0 END) AS completePlays,
+            SUM(CASE WHEN playTime < 20000 AND playTime < song.duration * 200 THEN 1 ELSE 0 END) AS skips,
+            MAX(timestamp) AS lastTime
+        FROM event JOIN song ON song.id = event.songId
+        WHERE playTimeKnown = 1 AND timestamp >= :since AND song.duration > 0
+        GROUP BY songId ORDER BY lastTime DESC LIMIT 3000""",
+    )
+    suspend fun waveHistory(since: Long): List<WaveHistory>
+
     @Transaction
     @Query(
         """
@@ -773,3 +784,5 @@ data class WidgetSong(
     val id: String,
     val thumbnailUrl: String?,
 )
+
+data class WaveHistory(val songId: String, val plays: Int, val completePlays: Int, val skips: Int, val lastTime: Long)

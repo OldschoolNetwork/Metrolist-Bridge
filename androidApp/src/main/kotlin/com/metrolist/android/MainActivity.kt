@@ -229,6 +229,9 @@ class MainActivity : ComponentActivity() {
                     recreate()
                     return@run
                 }
+                if (lastNonConfigurationInstance == null) {
+                    lifecycleScope.launch { music.bridge.tunnel.TunnelEngine.onAppLaunch(applicationContext) }
+                }
                 consumeDiscordCallback(intent)
                 app.restoreDeviceConnectIfEnabled()
                 prepareIncomingPlayback()
@@ -362,6 +365,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (!isChangingConfigurations) GemmaOffline.cancel()
         endStartupTrace()
         super.onDestroy()
     }
@@ -387,6 +391,9 @@ class MainActivity : ComponentActivity() {
         incomingIntentState.value = intent
         lifecycleScope.launch {
             if (!awaitStartup()) return@launch
+            if (intent.action == Intent.ACTION_MAIN) {
+                music.bridge.tunnel.TunnelEngine.onAppLaunch(applicationContext)
+            }
             (application as App).recovery.run { consumeDiscordCallback(intent) }
         }
     }

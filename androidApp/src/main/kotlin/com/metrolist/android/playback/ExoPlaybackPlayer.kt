@@ -1,5 +1,8 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.ui.player.DjMixStatus
+import com.metrolist.shared.ui.player.MixSource
+import com.metrolist.shared.ui.player.MixFallback
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
@@ -11,6 +14,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
+import org.koin.core.context.GlobalContext
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -80,6 +85,7 @@ import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
+import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -128,6 +134,8 @@ import java.util.WeakHashMap
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.math.round
+import kotlin.math.sqrt
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
@@ -363,6 +371,42 @@ internal fun effectivePlaybackVolume(
     audioOutputEnabled: Boolean,
 ): Float = if (audioOutputEnabled) userVolume else 0f
 
+// A seek into a compressed intro can require a network read. Finish that while muted.
+internal val DjPlan.primeAtMs: Long
+    get() = when {
+        period < 0 -> launchAt
+        cue > 1600 * speed -> launchAt - 1250L
+        else -> launchAt - 450L
+    }
+
+private class MixPhaseLock {
+    private var cycle: Double? = null
+    private var smoothed = 0.0
+
+    fun reset() {
+        cycle = null
+        smoothed = 0.0
+    }
+
+    fun speed(base: Float, current: Float, beat: Double, error: Double, untilCue: Long, progress: Float): Float {
+        // A delayed network start may miss an entire beat. Do not chase that beat with a
+        // conspicuous speed-up. Lock to the nearest one and keep that choice across jitter.
+        val lost = cycle ?: (round(error / beat) * beat).also { cycle = it }
+        val residual = error - lost
+        if (abs(residual) > beat * .60) {
+            reset()
+            return current
+        }
+        smoothed = if (untilCue > 0 || smoothed == 0.0) residual else smoothed * .35 + residual * .65
+        val muted = untilCue > 300
+        val limit = if (muted) .033 else .013
+        val settle = if (muted) untilCue.coerceAtLeast(650L).toDouble() else 1750.0
+        val adjust = if (abs(smoothed) < 5 || progress > .87f) 0.0 else (smoothed / settle).coerceIn(-limit, limit)
+        val slew = if (muted) .021f else .004f
+        return (base + adjust).toFloat().coerceIn(current - slew, current + slew)
+    }
+}
+
 @OptIn(ExperimentalSabrApi::class)
 class ExoPlaybackPlayer(
     context: Context,
@@ -434,7 +478,7 @@ class ExoPlaybackPlayer(
                     }
                 },
             )
-        silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
+        silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams && !Settings.shared.crossfadeEnabled && !StageAudio.active)
         val handleAudioFocus = role.handlesAudioFocus && appMayTakeAudioFocus(context)
         return ExoPlayer
             .Builder(context)
@@ -547,6 +591,10 @@ class ExoPlaybackPlayer(
     }
 
     private fun releasePlayer(player: ExoPlayer) {
+        if (recoveringTempoOn === player) {
+            stopTempoRecovery()
+            updateMixStatus()
+        }
         pendingVolumeLogs.remove(player)?.cancel()
         recordPlayerOutput(player, "release requested")
         systemAudioEffects.detach(player)
@@ -650,10 +698,22 @@ class ExoPlaybackPlayer(
     private var liveSessionAccumulatedMs = 0L
 
     private var sleepTimerGain = 1f
+    internal val djVoicePlan: DjPlan? get() = activeMix ?: beatPlan
+    internal val supportsDjVoice: Boolean
+        get() = controllerClock == null && audioOutputEnabled && sleepTimerGain > .99f &&
+            !isCasting() && !playbackTransitions.pending.value && !StageAudio.active
+    internal var djVoiceGain = 1f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            applyTransition(exo, transitionGain)
+            nextPlayer?.let { applyTransition(it, nextTransitionGain) }
+        }
     private var transitionGain = 1f
     private var nextTransitionGain = 0f
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
+    private val _mixingInto = MutableStateFlow<SongItem?>(null)
+    internal val mixingInto = _mixingInto.asStateFlow()
     private val _isPlaying = MutableStateFlow(false)
     private val _wantsPlayback = MutableStateFlow(false)
     private val _volume = MutableStateFlow(1f)
@@ -728,6 +788,7 @@ class ExoPlaybackPlayer(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (source !== exo || controllerClock != null) return
+                updateMixStatus()
                 _isPlaying.value = isPlaying
                 sabrPlaybackCache.setPlaying(isPlaying)
                 recordPlaybackState("Android audio rendering changed.")
@@ -794,6 +855,7 @@ class ExoPlaybackPlayer(
             override fun onPlaybackStateChanged(state: Int) {
                 if (source !== exo || controllerClock != null) return
                 _playbackState.value = state
+                if (activeMix != null && nextStarted) syncNextPlayback()
                 recordPlaybackState("Android playback state changed.")
                 if (state == Player.STATE_READY) {
                     activeVideoSourcePrepared = true
@@ -973,6 +1035,7 @@ class ExoPlaybackPlayer(
                     Settings.shared.audioNormalization to Settings.shared.loudnessLevel,
                 )
             }.combine(AudioSpectrumMeter.hasConsumers) { _, _ -> Unit }
+                .combine(StageAudio.state) { _, _ -> Unit }
                 .collect { applyAudioPreferences() }
         }
         attachPlayerListeners(exo)
@@ -1016,7 +1079,8 @@ class ExoPlaybackPlayer(
                                 durationMs = exo.duration,
                                 playbackSpeed = speed,
                                 crossfadeEnabled = crossfade.first,
-                                crossfadeDurationMs = (crossfade.second * 1_000f).toLong().coerceAtLeast(1_000L),
+                                crossfadeDurationMs = if (Settings.shared.bridgeDjFade) 60000L
+                                    else (crossfade.second * 1_000f).toLong().coerceAtLeast(1_000L),
                             )
                         delay(pollIntervalMs.milliseconds)
                         updateProgressState(reportSample = true)
@@ -1083,6 +1147,16 @@ class ExoPlaybackPlayer(
         _playbackState.value = if (playback.ready) Player.STATE_READY else Player.STATE_BUFFERING
     }
 
+    private val overlapGuard = if (Build.VERSION.SDK_INT >= 26)
+        OtherPlaybackGuard(context, scope, {
+            when {
+                !exo.isPlaying || playbackTransitions.pending.value -> 0
+                nextStarted && nextPlayer != null -> 2
+                else -> 1
+            }
+        }, { pause() })
+    else null
+
     override fun pause() {
         onPlaybackCommand()
         logCommand("pause")
@@ -1112,6 +1186,7 @@ class ExoPlaybackPlayer(
         displayVolumeState.value = _volume.value
         requestCounter++
         playbackTransitions.clear()
+        stopTempoRecovery()
         cancelNextInternal()
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
@@ -1158,7 +1233,12 @@ class ExoPlaybackPlayer(
     ) {
         if (currentSong.value?.isLive == true) return
         onPlaybackCommand()
-        if (nextStarted) cancelNextInternal()
+        if (nextStarted || activeMix != null) cancelNextInternal()
+        if (recoveringTempoOn === exo) {
+            stopTempoRecovery()
+            setPlaybackParameters(exo, currentTempoPitch())
+            updateMixStatus()
+        }
         val target = position.coerceAtLeast(0L)
         recordSeek(exo, target, source)
         if (queueTrackChangePending && currentResource == null) {
@@ -1531,6 +1611,8 @@ class ExoPlaybackPlayer(
             }
 
     override fun release() {
+        stopTempoRecovery()
+        overlapGuard?.close()
         a2dpMonitor.close()
         requestCounter++
         playbackTransitions.clear()
@@ -1736,7 +1818,7 @@ class ExoPlaybackPlayer(
                 currentResource?.hasVideo == false && currentResource?.isLive == false &&
                 (
                     !Settings.shared.crossfadeEnabled ||
-                        (Settings.shared.crossfadeGapless && songsShareAlbum(queue.currentSong(), queue.peekNext()))
+                        preserveAlbumPlayback()
                 )
             ) {
                 return@withContext try {
@@ -1763,9 +1845,9 @@ class ExoPlaybackPlayer(
                     nextPlaylistIndex = exo.currentMediaItemIndex + 1
                     nextPlaylistQueueEntryKey =
                         queue.state.value.entries
-                            .getOrNull(queue.currentIndex.value + 1)
+                            .getOrNull(preloadIndex())
                             ?.key
-                    nextPlaylistSourceSong = sourceSong ?: queue.peekNext()?.let(SongMetadataState::apply)
+                    nextPlaylistSourceSong = sourceSong ?: preloadSong()?.let(SongMetadataState::apply)
                     nextPlaylistSong = playbackSong ?: nextPlaylistSourceSong
                     exo.addMediaSource(nextPlaylistIndex, mediaSource)
                     updateOffloadPreferences(exo)
@@ -1795,6 +1877,7 @@ class ExoPlaybackPlayer(
                         },
                 )
             normalizationProcessors[candidate]?.resource = resource
+            if (startPaused && Settings.shared.crossfadeEnabled) normalizationProcessors[candidate]?.transition = 0f
             var candidateAudioSource: SeekableMediaSource? = null
             var candidateVideoSource: SeekableMediaSource? = null
             val generation = ++nextGeneration
@@ -1925,6 +2008,7 @@ class ExoPlaybackPlayer(
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
                             if (controllerClock != null) return
                             if (!isCurrentNext(candidate, token)) return
+                            updateMixStatus()
                             nextProgressJob?.cancel()
                             reportNextPlaybackSample(candidate, token, resource, reporter)
                             if (isPlaying) {
@@ -1961,6 +2045,7 @@ class ExoPlaybackPlayer(
                 setPlaybackParameters(candidate, currentTempoPitch())
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 nextPlayer = candidate
+                prepareBeats(candidate, resource, playbackSong?.duration ?: sourceSong?.duration)
                 nextAudioSource = candidateAudioSource
                 nextVideoSource = candidateVideoSource
                 setVideoTrackEnabled(candidate, false)
@@ -2050,7 +2135,7 @@ class ExoPlaybackPlayer(
             }
         val normalizationGain = normalizationProcessors[player]?.normalizationGain
         val canOffload =
-            player === exo && normalizationGain != null &&
+            !StageAudio.active && player === exo && normalizationGain != null &&
                 silenceSupport.keys.none { it !== player && it.audioSessionId == player.audioSessionId } &&
                 (nextPlaylistIndex == C.INDEX_UNSET || nextResource.normalizationGain() == 1f) &&
                 AudioOffloadEligibility(
@@ -2084,12 +2169,40 @@ class ExoPlaybackPlayer(
         outgoingLevel: Float,
         incomingLevel: Float,
     ) {
-        transitionGain = (outgoingLevel / 100f).coerceIn(0f, 1f)
-        nextTransitionGain = (incomingLevel / 100f).coerceIn(0f, 1f)
-        applyPlaybackGains()
+        val outgoing = (outgoingLevel / 100f).coerceIn(0f, 1f)
+        val incoming = (incomingLevel / 100f).coerceIn(0f, 1f)
+        transitionGain = outgoing
+        nextTransitionGain = incoming
+        // Do not re-evaluate offload or send 120 AudioTrack volume commands per second.
+        updateMixStatus()
+        applyTransition(exo, outgoing)
+        nextPlayer?.let { applyTransition(it, incoming) }
+    }
+
+    private fun applyTransition(player: ExoPlayer, gain: Float) {
+        val processor = normalizationProcessors[player]
+        val outputGain = if (activeMix != null && processor?.hasMix != true) sqrt(gain) else gain
+        if (processor != null) processor.transition = outputGain
+        val level = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled),
+            sleepTimerGain * djVoiceGain, if (processor?.pcm16 == true) 1f else outputGain)
+        if (player.volume != level) player.volume = level
+    }
+
+    private fun updateMixStatus() {
+        val overlapping = nextStarted && transitionGain > 0f &&
+            nextTransitionGain > 0f && nextPlayer?.isPlaying == true
+        DjMixStatus.overlap.value = exo.isPlaying && ((activeMix != null && overlapping) || recoveringTempoOn === exo)
+        // Show only the audible incoming item, never the preload or the song after tempo recovery.
+        _mixingInto.value =
+            if (overlapping && exo.isPlaying) {
+                preloadSong()?.takeIf { it.id == nextToken?.queueSongId }
+            } else {
+                null
+            }
     }
 
     private fun applyPlaybackGains() {
+        updateMixStatus()
         normalizationProcessors[exo]?.let {
             it.resource = currentResource
         }
@@ -2100,20 +2213,8 @@ class ExoPlaybackPlayer(
         }
         updateOffloadPreferences(exo)
         nextPlayer?.let { updateOffloadPreferences(it) }
-        exo.volume =
-            playbackOutputGain(
-                effectivePlaybackVolume(_volume.value, audioOutputEnabled),
-                sleepTimerGain,
-                transitionGain,
-            )
-        nextPlayer?.let { player ->
-            player.volume =
-                playbackOutputGain(
-                    effectivePlaybackVolume(_volume.value, audioOutputEnabled),
-                    sleepTimerGain,
-                    nextTransitionGain,
-                )
-        }
+        applyTransition(exo, transitionGain)
+        nextPlayer?.let { applyTransition(it, nextTransitionGain) }
     }
 
     private fun PlaybackResource?.normalizationGain(): Float =
@@ -2124,11 +2225,260 @@ class ExoPlaybackPlayer(
             perceptualLoudnessDb = this?.perceptualLoudnessDb,
         )
 
+    private var beatAnalysis: Job? = null
+    private var beatPlan: DjPlan? = null
+    private var beatAdjusted = false
+
+    private var activeMix: DjPlan? = null
+    private var mixReason = "pending"
+    private var lastSync = 0L
+    private var mixArmedAt = 0L
+    private var startupCompensation = 0.0
+    private val routeLatency = mutableMapOf<Boolean, Double>()
+    private var lastMixReport = 0L
+    private val phaseLock = MixPhaseLock()
+    private var tempoRecovery: Job? = null
+    private var recoveringTempoOn: ExoPlayer? = null
+
+    private fun stopTempoRecovery() {
+        recoveringTempoOn = null
+        tempoRecovery?.cancel()
+        tempoRecovery = null
+    }
+
+    internal fun plannedMix(position: Long, duration: Long, incoming: Long): DjPlan? {
+        if (!Settings.shared.bridgeDjFade || nextPlayer == null || nextFailed || nextStarted ||
+            duration <= 0 || position >= duration || currentResource?.isLive == true || nextResource?.isLive == true) return null
+        val ready = beatPlan?.takeIf {
+            (it.cloud.isEmpty() || CloudSelection.active()?.model == it.cloud) &&
+                !Settings.shared.skipSilence && exo.playbackParameters.speed == 1f &&
+                duration >= it.finish && duration - it.finish < 60000 && position < it.finish - 100
+        }
+        if (ready != null) {
+            if (position <= ready.start + 350) return ready
+            // A seek or a late scan may still leave complete bars for a shorter mix.
+            if (ready.period > 0) {
+                val bar = ready.period * 4
+                val shift = (kotlin.math.ceil((position-ready.start)/bar)*bar).toLong()
+                if (ready.start + shift < ready.finish - 1500) return ready.copy(
+                    start = ready.start + shift, cue = ready.cue + (shift*ready.speed).toLong(), swap = .5f,
+                    effect = "blend", carry = 0f)
+            }
+        }
+        val ratio = normalizationProcessors[exo]?.meter?.ratio ?: 1f
+        return liveMix(duration, incoming.takeIf { it > 0 } ?: duration, position, ratio)
+    }
+
+    private fun resetMix() {
+        normalizationProcessors[exo]?.mix(null, false)
+        nextPlayer?.let { normalizationProcessors[it]?.mix(null, true) }
+        activeMix = null
+        beatAnalysis?.cancel()
+        beatPlan = null
+        beatAdjusted = false
+        updateMixStatus()
+    }
+
+    internal fun armMix(selected: DjPlan?) {
+        val plan = if (selected == null || Settings.shared.bridgeDjRhythmicFx) selected else
+            selected.copy(effect = if (selected.period > 0) "blend" else "gentle", carry = 0f)
+        activeMix = plan
+        if (plan == null) return
+        with(DjMixStatus) {
+            style.value = plan.effect
+            durationMs.value = plan.finish - plan.start
+            provider.value = plan.cloud
+            source.value = when {
+                plan.cloud.isNotEmpty() -> MixSource.CLOUD
+                plan.period < 0 -> MixSource.LIVE
+                plan.period == 0.0 -> MixSource.ENERGY
+                plan.neural -> MixSource.BEATS
+                else -> MixSource.ONSETS
+            }
+            fallback.value = when {
+                !Settings.shared.bridgeDjCloud || plan.cloud.isNotEmpty() -> MixFallback.NONE
+                CloudSelection.active() == null -> MixFallback.CONFIG
+                plan.fallback.isNotEmpty() -> MixFallback.valueOf(plan.fallback)
+                else -> MixFallback.LATE
+            }
+        }
+        normalizationProcessors[exo]?.mix(plan, false)
+        nextPlayer?.let { normalizationProcessors[it]?.mix(plan, true) }
+        val mixStyle = when {
+            plan.period > 0 -> "beat"
+            plan.period == 0.0 -> "envelope"
+            else -> "live"
+        }
+        lastSync = 0
+        lastMixReport = 0
+        phaseLock.reset()
+        Log.i("BridgeMix", "mode=$mixStyle fx=${plan.effect} analysis=$mixReason overlapMs=" + (plan.finish-plan.start) +
+            " fromEndMs=" + (exo.duration-plan.start) + " cueMs=" + plan.cue +
+            " arrivalMs=" + (plan.cue + ((plan.finish-plan.start)*plan.speed).toLong()) +
+            " speed=" + plan.speed + " swap=" + plan.swap)
+    }
+
+    // Compare both audible media clocks. Correct phase gently, never seek a playing deck.
+    internal fun syncMix(progress: Float) {
+        val plan = activeMix?.takeIf { it.period > 0 } ?: return
+        val next = nextPlayer ?: return
+        val now = SystemClock.elapsedRealtime()
+        val untilCue = plan.start - exo.currentPosition
+        val syncInterval = if (untilCue > 0) 160L else 320L
+        if (_playbackSpeed.value != 1f || !exo.isPlaying || !next.isPlaying ||
+            now - lastSync < syncInterval || now - mixArmedAt < 360L) return
+        val offset = plan.cue - untilCue * plan.speed.toDouble() - next.currentPosition
+        if (lastSync == 0L && abs(offset) < 300 && now - mixArmedAt < 1000L) {
+            val wireless = a2dpMonitor.playing == true
+            val measured = (startupCompensation + offset / plan.speed).coerceIn(0.0, 320.0)
+            routeLatency[wireless] = routeLatency[wireless]?.let { it * .55 + measured * .45 } ?: measured
+        }
+        if (now - lastSync > 1200L) phaseLock.reset()
+        lastSync = now
+        val current = next.playbackParameters
+        if (now - lastMixReport >= (if (progress < .2f) 800L else 2000L)) {
+            lastMixReport = now
+            Log.i("BridgeMix","phaseMs="+offset.toInt()+" progress="+(progress*100).toInt()+" speed="+current.speed)
+        }
+        val target = phaseLock.speed(plan.speed, current.speed, plan.period * plan.speed, offset, untilCue, progress)
+        if (abs(target - current.speed) >= .0018f) {
+            setPlaybackParameters(next, PlaybackParameters(target, current.pitch))
+            beatAdjusted = true
+        }
+    }
+
+    private fun releaseBeatTempo(candidate: ExoPlayer, period: Double) {
+        stopTempoRecovery()
+        val target = currentTempoPitch()
+        val original = candidate.playbackParameters.speed
+        if (abs(original - target.speed) < .002f || period <= 0) {
+            setPlaybackParameters(candidate, target)
+            return
+        }
+        // Playback position freezes during a pause or underrun. A seek past the
+        // release window ends it immediately instead of prolonging the pitch lock.
+        val beats = if (abs(original - target.speed) > .03f) 8 else 4
+        val duration = (beats * period).coerceIn(1200.0, 4000.0)
+        recoveringTempoOn = candidate
+        val start = candidate.currentPosition
+        tempoRecovery = scope.launch {
+            var previous = original
+            try {
+                while (true) {
+                    delay((period / 3).toLong().coerceIn(100L, 180L))
+                    if (exo !== candidate || currentTempoPitch() != target ||
+                        abs(candidate.playbackParameters.speed - previous) > .001f) break
+                    if (!candidate.isPlaying) continue
+                    val played = candidate.currentPosition - start
+                    val f = if (played < 0) 1f else (played / duration).toFloat().coerceAtMost(1f)
+                    val speed = if (f == 1f) target.speed else original + (target.speed - original) * f * f * (3f - 2f * f)
+                    if (f < 1f && abs(speed - previous) < .0015f) continue
+                    previous = speed
+                    setPlaybackParameters(candidate, PlaybackParameters(previous, target.pitch))
+                    if (f == 1f) break
+                }
+            } finally {
+                if (recoveringTempoOn === candidate) {
+                    recoveringTempoOn = null
+                    updateMixStatus()
+                }
+            }
+        }
+    }
+
+    private fun prepareBeats(candidate: ExoPlayer, incoming: PlaybackResource, queueDuration: Long?) {
+        beatAnalysis?.cancel()
+        beatAdjusted = false
+        beatPlan = null
+        mixReason = "no_source"
+        val outgoing = currentResource ?: return
+        if (!Settings.shared.bridgeDjFade || !Settings.shared.crossfadeEnabled) return
+        mixReason = when {
+            Settings.shared.skipSilence -> "skip_silence"
+            outgoing.isSabr || incoming.isSabr -> "sabr"
+            outgoing.hasVideo || incoming.hasVideo -> "video"
+            else -> "pending"
+        }
+        if (mixReason != "pending") return
+        val duration = exo.duration.takeIf { it > 0 } ?: _duration.value
+        val source = currentSongValue
+        val nextSong = preloadSong()
+        val instance = currentInstance
+        val incomingMs = candidate.duration.takeIf { it > 0 } ?: (incoming.durationSeconds ?: queueDuration)?.times(1000L) ?: return
+        Log.i("BridgeMix", "scan remainingMs=" + (duration-exo.currentPosition) + " durationMs=$duration nextMs=$incomingMs")
+        beatAnalysis = scope.launch {
+            fun publish(plan: DjPlan?, phase: String) {
+                if (candidate !== nextPlayer || instance != currentInstance || nextStarted || activeMix != null) return
+                if (plan != null || beatPlan == null) {
+                    beatPlan = plan
+                    mixReason = when {
+                        plan == null -> "no_match"
+                        exo.currentPosition > plan.start + 350 -> "late"
+                        plan.period > 0 -> phase
+                        plan.finish-plan.start < 500 -> "cut"
+                        else -> "energy"
+                    }
+                    Log.i("BridgeMix","ready=$mixReason remainingMs="+(duration-exo.currentPosition)+
+                        " fromEndMs="+(plan?.let { duration-it.start } ?: 0)+" cueMs="+plan?.cue)
+                }
+            }
+            try {
+                val plan = withContext(Dispatchers.IO) {
+                    suspend fun sourceFor(resource: PlaybackResource, song: SongItem?): PlaybackResource {
+                        if (song?.id != resource.videoId || !resource.url.startsWith("https://")) return resource
+                        return try {
+                            GlobalContext.get().get<AudioCacheManager>().getCachedPlaybackResource(song, touch = false)
+                                ?.takeIf { (it.url.startsWith("file:") || it.url.startsWith("content:")) &&
+                                    (resource.itag == null || it.itag == null || it.itag == resource.itag) } ?: resource
+                        } catch (e: CancellationException) { throw e } catch (_: Exception) { resource }
+                    }
+                    BeatGrid.plan(context, sourceFor(outgoing, source), sourceFor(incoming, nextSong), duration, incomingMs) { early, phase ->
+                        launch(Dispatchers.Main.immediate) { publish(early, phase) }
+                    }
+                }
+                publish(plan, "grid")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (nextPlayer === candidate) {
+                    mixReason = "scan_" + e.javaClass.simpleName
+                    Log.i("BridgeMix",mixReason)
+                }
+            }
+        }
+    }
+
+    internal suspend fun primeMix(): Boolean {
+        val plan = activeMix ?: return false
+        val candidate = nextPlayer ?: return false
+        if (plan.period < 0) return true
+        val wireless = a2dpMonitor.playing == true
+        val latency = routeLatency[wireless] ?: if (wireless) 190.0 else 65.0
+        val launch = plan.launchAt - latency.toLong()
+        val seekAt = maxOf(launch, exo.currentPosition)
+        val target = (plan.cue + (seekAt - plan.start + latency) * plan.speed).toLong().coerceAtLeast(0)
+        if (abs(target - candidate.currentPosition) > 8) candidate.seekTo(target)
+        if (plan.speed != 1f) {
+            setPlaybackParameters(candidate, PlaybackParameters(plan.speed, candidate.playbackParameters.pitch))
+            beatAdjusted = true
+        }
+        while (true) {
+            if (candidate !== nextPlayer || activeMix !== plan || nextFailed || !Settings.shared.crossfadeEnabled ||
+                !Settings.shared.bridgeDjFade || exo.currentPosition >= plan.finish) return false
+            val untilLaunch = launch - exo.currentPosition
+            if (untilLaunch <= 0 && exo.isPlaying) break
+            if (exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return false
+            delay(if (exo.isPlaying) untilLaunch.coerceIn(1L, 40L) else 80L)
+        }
+        startupCompensation = (plan.start - exo.currentPosition) + (target - plan.cue) / plan.speed.toDouble()
+        return true
+    }
+
     override fun startNextPlayback(): Boolean {
         if (playbackTransitions.recovering) return false
         if (nextPlaylistIndex != C.INDEX_UNSET) return exo.currentMediaItemIndex == nextPlaylistIndex
         val candidate = nextPlayer ?: return false
         if (nextFailed || candidate.playerError != null || candidate.playbackState == Player.STATE_ENDED) return false
+        if (!nextStarted && activeMix != null) mixArmedAt = SystemClock.elapsedRealtime()
         nextStarted = true
         applyPlaybackGains()
         syncNextPlayback()
@@ -2152,9 +2502,10 @@ class ExoPlaybackPlayer(
     }
 
     private fun syncNextPlayback() {
-        if (nextStarted) nextPlayer?.let(systemAudioEffects::attach)
+        if (nextStarted && !Settings.shared.crossfadeEnabled) nextPlayer?.let(systemAudioEffects::attach)
         nextPlayer?.playWhenReady =
             exo.playWhenReady && nextStarted && !nextHeldAtStart &&
+            (activeMix == null || exo.playbackState != Player.STATE_BUFFERING) &&
             exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
     }
 
@@ -2195,13 +2546,32 @@ class ExoPlaybackPlayer(
         }
     }
 
+    // A Repeat All target can wrap to the first item. Only the queue controller
+    // requests that preload, after checking the repeat mode and remaining pages.
+    private fun preloadIndex(): Int = (queue.currentIndex.value + 1).let {
+        if (it == queue.songs.value.size && it > 1) 0 else it
+    }
+
+    private fun preloadSong(): SongItem? = queue.songs.value.getOrNull(preloadIndex())
+
+    private fun preserveAlbumPlayback(): Boolean {
+        val current = queue.currentSong()
+        if (!Settings.shared.crossfadeGapless || !songsShareAlbum(current, preloadSong())) return false
+        if (!Settings.shared.bridgeDjFade) return true
+        // Two consecutive likes can share an album without the queue being an album.
+        if (queue.isShuffled || preloadIndex() == 0) return false
+        return queue.songs.value.all {
+            it.queueSourceTitle.isRecommendationGeneratedQueueSource() || songsShareAlbum(current, it)
+        }
+    }
+
     private fun cancelNextIfQueueTargetChanged() {
-        if (isPreloadedQueueTargetChanged(nextToken, queue.peekNext()?.id) ||
+        if (isPreloadedQueueTargetChanged(nextToken, preloadSong()?.id) ||
             (
                 nextPlaylistIndex != C.INDEX_UNSET &&
                     nextPlaylistQueueEntryKey !=
                     queue.state.value.entries
-                        .getOrNull(queue.currentIndex.value + 1)
+                        .getOrNull(preloadIndex())
                         ?.key
             )
         ) {
@@ -2218,6 +2588,7 @@ class ExoPlaybackPlayer(
     }
 
     private fun cancelNextInternal(preserveTransitionGain: Boolean = false) {
+        resetMix()
         nextGeneration++
         val playlistIndex = nextPlaylistIndex
         val isPlayingPreload = playlistIndex in 0 until exo.mediaItemCount && playlistIndex == exo.currentMediaItemIndex
@@ -2226,7 +2597,7 @@ class ExoPlaybackPlayer(
         if (isPlayingPreload && token != null && resource != null) {
             val selectedSong = nextPlaylistSong
             val sourceSong = nextPlaylistSourceSong
-            val queueSong = queue.peekNext()?.let(SongMetadataState::apply)
+            val queueSong = preloadSong()?.let(SongMetadataState::apply)
             val song =
                 if (selectedSong != null && sourceSong != null && queueSong != null) {
                     mergeSelectedQueueSong(selectedSong, sourceSong, queueSong)
@@ -2253,6 +2624,7 @@ class ExoPlaybackPlayer(
         nextProgressJob = null
         nextPlayerListener = null
         nextPlayer = null
+        updateMixStatus()
         nextAudioSource = null
         nextVideoSource = null
         nextResource = null
@@ -2337,13 +2709,14 @@ class ExoPlaybackPlayer(
         if (usesPlaylist &&
             nextPlaylistQueueEntryKey !=
             queue.state.value.entries
-                .getOrNull(queue.currentIndex.value + 1)
+                .getOrNull(preloadIndex())
                 ?.key
         ) {
             return false
         }
-        val queueSong = queue.peekNext()?.takeIf { it.id == token.queueSongId } ?: return false
-        val nextEntryKey = queue.state.value.let { it.entries.getOrNull(it.currentIndex + 1)?.key }
+        val queueSong = preloadSong()?.takeIf { it.id == token.queueSongId } ?: return false
+        val targetIndex = preloadIndex()
+        val nextEntryKey = queue.state.value.entries.getOrNull(targetIndex)?.key
         val promotionGeneration = requestCounter
         val song = playbackSong ?: queueSong
         if (song.id != resource.videoId) return false
@@ -2363,7 +2736,11 @@ class ExoPlaybackPlayer(
         nextProgressJob = null
         nextPlayerListener?.let(candidate::removeListener)
         nextPlayerListener = null
+        val releasePeriod = activeMix?.period?.takeIf { beatAdjusted }
+        stopTempoRecovery()
+        resetMix()
         exo = candidate
+        if (releasePeriod != null) releaseBeatTempo(candidate, releasePeriod)
         sharedAudioSessionId = candidate.audioSessionId
         if (!usesPlaylist) offloadSleepStallTracker.reset()
         sabrPlaybackCache.release(activeAudioSource)
@@ -2372,7 +2749,11 @@ class ExoPlaybackPlayer(
         activeAudioSource = nextAudioSource
         activeVideoSource = nextVideoSource
         updateVideoProducer(activeVideoSource, activeVideoSurface != null)
+        beatAnalysis?.cancel()
+        beatPlan = null
+        beatAdjusted = false
         nextPlayer = null
+        updateMixStatus()
         nextPlaylistIndex = C.INDEX_UNSET
         nextPlaylistQueueEntryKey = null
         nextPlaylistSong = null
@@ -2428,7 +2809,7 @@ class ExoPlaybackPlayer(
             )
         }
         _isPlaying.value = candidate.isPlaying
-        queue.next()
+        queue.skipTo(targetIndex)
         preloadedQueueOccurrence =
             if (effectiveSong.id != queueSong.id || effectiveSong.isLive != queueSong.isLive) {
                 queue.replaceCurrent(effectiveSong)
@@ -3193,6 +3574,10 @@ class ExoPlaybackPlayer(
         backward: Boolean = false,
     ) {
         song ?: return
+        if (recoveringTempoOn === exo) {
+            stopTempoRecovery()
+            setPlaybackParameters(exo, currentTempoPitch())
+        }
         cancelNextInternal()
         val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++
@@ -3378,6 +3763,7 @@ class ExoPlaybackPlayer(
     }
 
     private fun reportPlaybackFailure(error: Throwable) {
+        music.bridge.BridgeUi.recordPlaybackFailure(error)
         if (offloadRequested() && (error as? PlaybackException)?.errorCode in
             setOf(
                 PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,

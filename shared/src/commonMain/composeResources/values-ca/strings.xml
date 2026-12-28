@@ -2584,4 +2584,13 @@
     <string name="ai_setup_sign_in_again">Torna a iniciar la sessió</string>
     <string name="ai_setup_key_limits">Revisa els límits de la clau</string>
     <string name="blocked_songs">Cançons bloquejats</string>
+    <string name="bridge_wave">La meva ona</string>
+    <string name="bridge_mixing">Mesclant</string>
+    <string name="bridge_wave_summary">Preferits i novetats</string>
+    <string name="bridge_wave_empty">Marca cançons com a preferides o torna-les a escoltar</string>
+    <string name="bridge_familiar">Conegudes</string>
+    <string name="bridge_balance">Equilibri</string>
+    <string name="bridge_discover">Descobreix</string>
+    <string name="bridge_limit">Durada màxima (min)</string>
+    <string name="bridge_all_albums">Baixa tots els àlbums</string>
 </resources>

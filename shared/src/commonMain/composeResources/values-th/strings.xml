@@ -499,4 +499,13 @@
     <string name="new_releases">เวอร์ชั่นใหม่</string>
     <string name="podcasts_for_you">พอดแคสต์สำหรับคุณ</string>
     <string name="recap">สรุป</string>
+    <string name="bridge_wave">คลื่นของฉัน</string>
+    <string name="bridge_mixing">กำลังมิกซ์</string>
+    <string name="bridge_wave_summary">เพลงโปรดและเพลงใหม่</string>
+    <string name="bridge_wave_empty">กดถูกใจหรือฟังเพลงซ้ำ</string>
+    <string name="bridge_familiar">คุ้นเคย</string>
+    <string name="bridge_balance">สมดุล</string>
+    <string name="bridge_discover">ค้นพบ</string>
+    <string name="bridge_limit">ความยาวสูงสุด (min)</string>
+    <string name="bridge_all_albums">ดาวน์โหลดทุกอัลบั้ม</string>
 </resources>

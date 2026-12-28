@@ -1188,4 +1188,13 @@
     <string name="menu_next">Ďalšie</string>
     <string name="menu_repeat_all">Všetky</string>
     <string name="menu_repeat_one">Jeden</string>
+    <string name="bridge_wave">Moja vlna</string>
+    <string name="bridge_mixing">Mixovanie</string>
+    <string name="bridge_wave_summary">Obľúbené skladby a novinky</string>
+    <string name="bridge_wave_empty">Označte obľúbené alebo počúvajte znova</string>
+    <string name="bridge_familiar">Známe</string>
+    <string name="bridge_balance">Vyvážené</string>
+    <string name="bridge_discover">Objaviť</string>
+    <string name="bridge_limit">Max. dĺžka (min)</string>
+    <string name="bridge_all_albums">Stiahnuť všetky albumy</string>
 </resources>

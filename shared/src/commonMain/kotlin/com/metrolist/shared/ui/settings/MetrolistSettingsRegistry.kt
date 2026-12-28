@@ -11,6 +11,8 @@
 
 package com.metrolist.shared.ui.settings
 
+import com.metrolist.shared.generated.resources.bridge_network
+import com.metrolist.shared.generated.resources.bridge_network_info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
@@ -187,6 +189,13 @@ fun rememberMetrolistSettingsRegistry(
         SettingsTone.PURPLE,
     )
     customPage(
+        SettingsPageId.BRIDGE,
+        stringResource(Res.string.bridge_network),
+        stringResource(if (host.platform == SettingsPlatform.DESKTOP) Res.string.bridge_proxy else Res.string.bridge_network_info),
+        MetrolistIcons.Outlined.Tune,
+        SettingsTone.PURPLE,
+    )
+    customPage(
         SettingsPageId.ANDROID_AUTO,
         stringResource(Res.string.android_auto_title),
         stringResource(Res.string.settings_android_auto_overview),
@@ -260,7 +269,9 @@ fun rememberMetrolistSettingsRegistry(
         SettingsPageId.PLAYER,
         SettingsPageId.LYRICS,
     )
-    builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
+    builder.rootGroup(stringResource(Res.string.settings_privacy_security),
+        *listOf(SettingsPageId.PRIVACY, SettingsPageId.BRIDGE)
+            .filter { it == SettingsPageId.PRIVACY || it in host.availablePages }.toTypedArray())
     builder.rootGroup(
         stringResource(Res.string.settings_storage_data),
         *listOf(SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)

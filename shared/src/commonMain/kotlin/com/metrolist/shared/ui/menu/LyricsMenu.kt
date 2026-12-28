@@ -7,6 +7,13 @@
 
 package com.metrolist.shared.ui.menu
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
+import com.metrolist.shared.ui.components.lyrics.messageResource
+import com.metrolist.shared.generated.resources.bridge_translation_wait
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -92,6 +99,10 @@ fun LyricsMenu(
     onWebSearch: ((String) -> Boolean)? = null,
     onNewAiTranslation: (() -> Unit)? = null,
     onCopied: (() -> Unit)? = null,
+    castAction: PlayerMenuAction? = null,
+    translationPending: Boolean = false,
+    onCancelTranslation: () -> Unit = {},
+    translationError: LyricsTranslationFailure? = null,
 ) {
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
@@ -189,7 +200,8 @@ fun LyricsMenu(
 
             PlayerMenuPrimaryActions(
                 actions =
-                    listOf(
+                    listOfNotNull(
+                        castAction,
                         PlayerMenuAction(
                             icon = MetrolistIcons.Outlined.Edit,
                             title = stringResource(Res.string.edit),
@@ -249,18 +261,33 @@ fun LyricsMenu(
                         } else {
                             null
                         },
-                        onNewAiTranslation?.takeIf { manualAiTranslationChecked }?.let { translate ->
-                            Material3MenuItemData(
-                                title = { Text(stringResource(Res.string.ai_translation_new_title)) },
-                                description = { Text(stringResource(Res.string.ai_translation_new_desc)) },
-                                icon = {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Cached,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = translate,
-                            )
+                        onNewAiTranslation?.takeIf { manualAiTranslationChecked || translationPending }?.let { translate ->
+                            if (translationPending) {
+                                Material3MenuItemData(
+                                    pill = true,
+                                    title = {
+                                        Text(stringResource(Res.string.ai_translation_new_title),
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = .5f))
+                                    },
+                                    description = { Text(stringResource(Res.string.bridge_translation_wait)) },
+                                    icon = { CircularWavyProgressIndicator(modifier = Modifier.size(26.dp)) },
+                                    trailingContent = {
+                                        IconButton(onClick = onCancelTranslation) {
+                                            Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.cancel))
+                                        }
+                                    },
+                                )
+                            } else {
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(Res.string.ai_translation_new_title)) },
+                                    description = {
+                                        if (translationError == null) Text(stringResource(Res.string.ai_translation_new_desc))
+                                        else Text(stringResource(translationError.messageResource()), color = MaterialTheme.colorScheme.error)
+                                    },
+                                    icon = { Icon(MetrolistIcons.Outlined.Cached, null) },
+                                    onClick = translate,
+                                )
+                            }
                         },
                         if (lyricsUiState.lyrics.any {
                                 !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank()

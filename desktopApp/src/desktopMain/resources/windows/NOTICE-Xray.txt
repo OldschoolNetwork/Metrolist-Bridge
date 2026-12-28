@@ -1,0 +1,7 @@
+Xray-core 26.12.22 for Windows amd64, unmodified xray.exe
+Copyright XTLS contributors. Mozilla Public License 2.0, see LICENSE-Xray.txt.
+Release: https://github.com/XTLS/Xray-core/releases/tag/v26.12.22
+Source: https://github.com/XTLS/Xray-core/tree/v26.12.22
+Official Xray-windows-64.zip SHA-256: 911102B2E68F91E38C44A54081657C25C586A1F4119A809B68E24C2E382A369D
+xray.exe SHA-256: AE822A90C80378365C4656B6606B3F226D36AA7CD4C1255C37FB8F031FCAB3EB
+The app starts the local SOCKS proxy only for the selected subscription or a server test. No VPN driver is included.

@@ -646,4 +646,13 @@
     <string name="settings_resume_prompt_summary">اسأل قبل استئناف قائمة الانتظار المحفوظة عند بدء التطبيق</string>
     <string name="settings_player_layout_summary">غيّر ترتيب الأغلفة وعناصر التحكم في التشغيل</string>
     <string name="settings_filter_q_summary">تتحكم Q في عرض المرشح المحدد أو رنينه</string>
+    <string name="bridge_wave">موجتي</string>
+    <string name="bridge_mixing">مزج</string>
+    <string name="bridge_wave_summary">المفضلة والاكتشافات</string>
+    <string name="bridge_wave_empty">أعجب بالأغاني أو استمع إليها مجددًا</string>
+    <string name="bridge_familiar">مألوف</string>
+    <string name="bridge_balance">توازن</string>
+    <string name="bridge_discover">اكتشاف</string>
+    <string name="bridge_limit">المدة القصوى (min)</string>
+    <string name="bridge_all_albums">تنزيل كل الألبومات</string>
 </resources>

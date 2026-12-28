@@ -1217,4 +1217,13 @@
         <item quantity="other">%1$d preuzimanja nije uspelo</item>
     </plurals>
     <string name="edit_playlist_cover">Promeni omot plejliste</string>
+    <string name="bridge_wave">Мој талас</string>
+    <string name="bridge_mixing">Миксовање</string>
+    <string name="bridge_wave_summary">Омиљене и нове песме</string>
+    <string name="bridge_wave_empty">Свиђа ми се или слушај поново</string>
+    <string name="bridge_familiar">Познато</string>
+    <string name="bridge_balance">Равнотежа</string>
+    <string name="bridge_discover">Откриј</string>
+    <string name="bridge_limit">Макс. трајање (min)</string>
+    <string name="bridge_all_albums">Преузми све албуме</string>
 </resources>

@@ -72,6 +72,13 @@ class AudioPlayer(
     @Volatile
     private var frameQueue = LinkedBlockingQueue<QueuedAudioFrame>(15)
 
+    internal var analyzeMix: () -> Boolean = { false }
+
+    @Volatile private var mixMeter: DesktopMixMeter? = null
+    @Volatile private var bufferedIntro: ArrayDeque<QueuedAudioFrame>? = null
+
+    internal fun mixProfile(intro: Boolean): DesktopMixProfile? = mixMeter?.profile(intro)
+
     private val ptsLock = Any()
 
     @Volatile
@@ -172,6 +179,8 @@ class AudioPlayer(
         close()
         closeStarted.set(false)
         frameQueue = LinkedBlockingQueue(15)
+        bufferedIntro = null
+        mixMeter = null
         synchronized(ptsLock) {
             anchorAudioPtsMs = null
             anchorPlayedMs = 0L
@@ -264,6 +273,9 @@ class AudioPlayer(
         r.resume()
         signalStateChanged()
         val playbackQueue = frameQueue
+        val intro = bufferedIntro
+        bufferedIntro = null
+        mixMeter = null
 
         decodeThread =
             Thread {
@@ -346,7 +358,7 @@ class AudioPlayer(
                         workerSignal.awaitWhile { isRunning && renderer === r && (isPaused || isSeeking) }
                         if (!isRunning || renderer !== r) break
 
-                        val frame = playbackQueue.poll(50, TimeUnit.MILLISECONDS) ?: continue
+                        val frame = intro?.removeFirstOrNull() ?: playbackQueue.poll(50, TimeUnit.MILLISECONDS) ?: continue
                         if (frame.seekVersion != seekRequestVersion) continue
 
                         if (frame.data == null) {
@@ -376,6 +388,13 @@ class AudioPlayer(
                                         anchorPlayedMs = played
                                     }
                                 }
+                            }
+                            if (analyzeMix()) {
+                                if (silenceSeekVersion != frame.seekVersion) mixMeter = null
+                                val meter = mixMeter ?: DesktopMixMeter(d.sampleRate, d.audioChannels).also { mixMeter = it }
+                                meter.accept(frame.data, frame.ptsMs)
+                            } else {
+                                mixMeter = null
                             }
                             r.writePcmData(frame.data) { frame.seekVersion == seekRequestVersion && !isSeeking }
                             if (silenceSeekVersion != seekRequestVersion || !r.isLongSilence()) {
@@ -662,11 +681,36 @@ class AudioPlayer(
         return dur
     }
 
-    internal fun prebuffer(frameCount: Int = DEFAULT_PREBUFFER_FRAMES): Boolean {
+    internal fun prebuffer(
+        frameCount: Int = DEFAULT_PREBUFFER_FRAMES,
+        analyzeIntro: Boolean = false,
+    ): Boolean {
         require(frameCount > 0) { "Prebuffer frame count must be positive" }
         val currentDecoder = decoder ?: return false
         if (isRunning || decodeThread?.isAlive == true || renderThread?.isAlive == true) return false
         return try {
+            if (analyzeIntro) {
+                // Keep decoded packets for the render thread; never seek or fetch the intro twice.
+                val intro = ArrayDeque<QueuedAudioFrame>()
+                val meter = DesktopMixMeter(currentDecoder.sampleRate, currentDecoder.audioChannels)
+                val limit = minOf(2_000_000L, currentDecoder.sampleRate.toLong() * currentDecoder.audioChannels * 2 * 6)
+                val started = System.nanoTime()
+                var bytes = 0
+                while (intro.size < frameCount || (bytes < limit && intro.size < 512 && System.nanoTime() - started < 3_000_000_000L)) {
+                    if (decoder !== currentDecoder || closeStarted.get()) return false
+                    val frame = currentDecoder.readPCMFrame(null) ?: break
+                    meter.accept(frame, null)
+                    intro.addLast(QueuedAudioFrame(frame, seekRequestVersion, currentDecoder.lastDecodedPtsMs))
+                    bytes += frame.size
+                }
+                if (intro.isEmpty() || currentDecoder.streamFailure != null) {
+                    lastPrepareFailure = currentDecoder.streamFailure
+                    return false
+                }
+                mixMeter = meter
+                bufferedIntro = intro
+                return true
+            }
             repeat(frameCount) {
                 val frame = currentDecoder.readPCMFrame(null)
                 if (frame == null) {
@@ -748,6 +792,8 @@ class AudioPlayer(
         currentDecoder?.cancelPendingReads()
 
         frameQueue.clear()
+        bufferedIntro = null
+        mixMeter = null
         synchronized(ptsLock) {
             anchorAudioPtsMs = null
             anchorPlayedMs = 0L

@@ -9,7 +9,6 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInBack
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.EaseOutCubic
@@ -106,7 +105,6 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.media_details
-import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.not_playing
 import com.metrolist.shared.generated.resources.pause
@@ -138,7 +136,6 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.blockInput
-import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
@@ -772,62 +769,27 @@ fun StandardBottomPlayer(
 
                         Spacer(Modifier.width(8.dp))
 
-                        Box {
-                            val arrowRotation by animateFloatAsState(
-                                targetValue = if (playerMenu.expanded) 180f else 0f,
-                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                            )
-                            val containerColor by animateColorAsState(
-                                targetValue = if (playerMenu.expanded) colorScheme.primaryContainer else colorScheme.secondaryContainer,
-                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                            )
-                            val iconColor by animateColorAsState(
-                                targetValue = if (playerMenu.expanded) colorScheme.onPrimaryContainer else colorScheme.onSecondaryContainer,
-                                animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                            )
-
-                            Surface(
-                                shape = CircleShape,
-                                color = containerColor,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                IconButton(
-                                    onClick = playerMenu::openAnchored,
-                                    modifier = Modifier.fillMaxSize().navigationPopupSource(),
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Outlined.KeyboardArrowUp,
-                                        contentDescription = stringResource(Res.string.more),
-                                        tint = iconColor,
-                                        modifier =
-                                            Modifier
-                                                .size(20.dp)
-                                                .graphicsLayer { rotationZ = arrowRotation },
-                                    )
-                                }
-                            }
-
-                            PlayerMenuPanel(
-                                expanded = playerMenu.expanded,
-                                offset = playerMenu.offset,
-                                onDismiss = playerMenu::dismiss,
-                                onShowAddToPlaylistDialog = {
-                                    playerMenu.dismiss()
-                                    PlayerState.currentTrack?.let { song ->
-                                        PlayerState.showAddToPlaylistSong = song
-                                    }
-                                },
-                                onShowDetailsDialog = {
-                                    playerMenu.dismiss()
-                                    showDetailsDialog = true
-                                },
-                                onShowSleepTimerDialog = {
-                                    playerMenu.dismiss()
-                                    showSleepDialog = true
-                                },
+                        IconButton(
+                            onClick = PlayerState::enterExpanded,
+                            enabled = PlayerState.currentTrack != null,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Outlined.KeyboardArrowUp,
+                                contentDescription = stringResource(Res.string.expand),
+                                tint = colorScheme.onSurfaceVariant,
                             )
                         }
+
+                        PlayerOverflowButton(
+                            menu = playerMenu,
+                            hiddenControls = emptyList(),
+                            onShowDetailsDialog = { showDetailsDialog = true },
+                            onShowSleepTimerDialog = { showSleepDialog = true },
+                            onToggleQueue = UiState::togglePersistentPlayerDrawer,
+                            onToggleLyrics = { LyricsState.toggleLyricsDrawer() },
+                            onToggleFullscreen = toggleWindowFullscreen,
+                        )
                     }
                 }
             } else {
@@ -951,46 +913,22 @@ fun StandardBottomPlayer(
                             if (isWide) {
                                 Spacer(Modifier.width(12.dp))
 
-                                Box {
-                                    PlayerLikeShareButtons(
-                                        isLiked = isLiked,
-                                        onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                                        onShareClick = {
-                                            PlayerState.currentTrack?.let { track ->
-                                                AppState.shareLink(ShareUrls.song(track.id), track.title)
-                                            }
-                                        },
-                                        onAltShareClick = { onCopied ->
-                                            PlayerState.currentTrack?.let { track ->
-                                                AppState.shareLink(ShareUrls.song(track.id), track.title, onCopied)
-                                            }
-                                        },
-                                        onMoreClick = { playerMenu.openAnchored() },
-                                        isMoreActive = playerMenu.expanded,
-                                        groupHeight = 36.dp,
-                                        iconSize = 18.dp,
-                                    )
-
-                                    PlayerMenuPanel(
-                                        expanded = playerMenu.expanded,
-                                        offset = playerMenu.offset,
-                                        onDismiss = playerMenu::dismiss,
-                                        onShowAddToPlaylistDialog = {
-                                            playerMenu.dismiss()
-                                            PlayerState.currentTrack?.let { song ->
-                                                PlayerState.showAddToPlaylistSong = song
-                                            }
-                                        },
-                                        onShowDetailsDialog = {
-                                            playerMenu.dismiss()
-                                            showDetailsDialog = true
-                                        },
-                                        onShowSleepTimerDialog = {
-                                            playerMenu.dismiss()
-                                            showSleepDialog = true
-                                        },
-                                    )
-                                }
+                                PlayerLikeShareButtons(
+                                    isLiked = isLiked,
+                                    onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                                    onShareClick = {
+                                        PlayerState.currentTrack?.let { track ->
+                                            AppState.shareLink(ShareUrls.song(track.id), track.title)
+                                        }
+                                    },
+                                    onAltShareClick = { onCopied ->
+                                        PlayerState.currentTrack?.let { track ->
+                                            AppState.shareLink(ShareUrls.song(track.id), track.title, onCopied)
+                                        }
+                                    },
+                                    groupHeight = 36.dp,
+                                    iconSize = 18.dp,
+                                )
                             }
                         }
                     }
@@ -1061,7 +999,8 @@ fun StandardBottomPlayer(
                                                     },
                                             ),
                                         buttonHeight = controlsButtonHeight,
-                                        showLabels = isWide,
+                                        showLabels = isWide && Settings.shared.desktopPlayButtonLabel,
+                                        labelStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                                         sideButtonContainerColor = colorScheme.surfaceContainerHighest,
                                         sideButtonContentColor = colorScheme.onSurfaceVariant,
                                         centerButtonContainerColor = colorScheme.primaryContainer,
@@ -1102,7 +1041,27 @@ fun StandardBottomPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End,
                     ) {
+                        IconButton(
+                            onClick = PlayerState::enterExpanded,
+                            enabled = PlayerState.currentTrack != null,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Outlined.KeyboardArrowUp,
+                                contentDescription = stringResource(Res.string.expand),
+                                tint = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
                         DesktopPlayerConnectedButtonGroup(
+                            menuButton = { hidden ->
+                                PlayerOverflowButton(
+                                    menu = playerMenu,
+                                    hiddenControls = hidden,
+                                    onShowDetailsDialog = { showDetailsDialog = true },
+                                    onShowSleepTimerDialog = { showSleepDialog = true },
+                                )
+                            },
                             onQueueClick = UiState::togglePersistentPlayerDrawer,
                             onLyricsClick = {
                                 LyricsState.toggleLyricsDrawer()

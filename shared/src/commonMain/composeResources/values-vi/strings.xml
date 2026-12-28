@@ -2509,4 +2509,13 @@
     <string name="ai_setup_privacy_settings">Mở cài đặt quyền riêng tư</string>
     <string name="ai_setup_sign_in_again">Đăng nhập lại</string>
     <string name="ai_setup_key_limits">Xem lại giới hạn khóa</string>
+    <string name="bridge_wave">Sóng của tôi</string>
+    <string name="bridge_mixing">Đang trộn</string>
+    <string name="bridge_wave_summary">Yêu thích và khám phá</string>
+    <string name="bridge_wave_empty">Thích vài bài hoặc nghe lại</string>
+    <string name="bridge_familiar">Quen thuộc</string>
+    <string name="bridge_balance">Cân bằng</string>
+    <string name="bridge_discover">Khám phá</string>
+    <string name="bridge_limit">Thời lượng tối đa (min)</string>
+    <string name="bridge_all_albums">Tải tất cả album</string>
 </resources>

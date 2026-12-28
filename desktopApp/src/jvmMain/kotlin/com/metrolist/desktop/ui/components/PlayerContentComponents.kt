@@ -111,14 +111,14 @@ fun PlayerContentColumn(
             modifier
                 .verticalScrollWithDrag(rememberScrollState())
                 .heightIn(min = availableHeight)
-                .padding(top = 78.dp * scale, bottom = 62.dp * scale),
+                .padding(top = 8.dp, bottom = 36.dp * scale),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         PlayerCoreContent(
             currentTrack = currentTrack,
             isPlaying = isPlaying,
-            availableHeight = (availableHeight - 140.dp * scale).coerceAtLeast(0.dp),
+            availableHeight = (availableHeight - 8.dp - 36.dp * scale).coerceAtLeast(0.dp),
             scale = scale,
             toggleWindowFullscreen = toggleWindowFullscreen,
         )
@@ -254,42 +254,18 @@ fun PlayerCoreContent(
 
                 Spacer(Modifier.width(16.dp))
 
-                Box {
-                    PlayerLikeShareButtons(
-                        isLiked = currentTrack?.let { SongLikeState.isLikedAsState(it.id) } == true,
-                        onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
-                        onShareClick = {
-                            currentTrack?.let { track ->
-                                AppState.copyToClipboard(ShareUrls.song(track.id))
-                            }
-                        },
-                        groupHeight = 40.dp,
-                        buttonWidth = 48.dp,
-                        iconSize = 20.dp,
-                        onMoreClick = playerMenu::openAnchored,
-                        isMoreActive = playerMenu.expanded,
-                    )
-
-                    PlayerMenuPanel(
-                        expanded = playerMenu.expanded,
-                        offset = playerMenu.offset,
-                        onDismiss = playerMenu::dismiss,
-                        onShowAddToPlaylistDialog = {
-                            PlayerState.currentTrack?.let { song ->
-                                PlayerState.showAddToPlaylistSong = song
-                            }
-                            playerMenu.dismiss()
-                        },
-                        onShowDetailsDialog = {
-                            playerMenu.dismiss()
-                            showDetailsDialog = true
-                        },
-                        onShowSleepTimerDialog = {
-                            playerMenu.dismiss()
-                            showSleepDialog = true
-                        },
-                    )
-                }
+                PlayerLikeShareButtons(
+                    isLiked = currentTrack?.let { SongLikeState.isLikedAsState(it.id) } == true,
+                    onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
+                    onShareClick = {
+                        currentTrack?.let { track ->
+                            AppState.shareLink(ShareUrls.song(track.id), track.title)
+                        }
+                    },
+                    groupHeight = 40.dp,
+                    buttonWidth = 48.dp,
+                    iconSize = 20.dp,
+                )
             }
 
             Spacer(Modifier.height(8.dp * scale))
@@ -347,7 +323,8 @@ fun PlayerCoreContent(
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },
                             buttonHeight = (65.dp * scale).coerceAtLeast(52.dp),
-                            showLabels = true,
+                            showLabels = Settings.shared.desktopPlayButtonLabel,
+                            labelStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                             sideButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             sideButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             centerButtonContainerColor = MaterialTheme.colorScheme.primary,
@@ -367,6 +344,14 @@ fun PlayerCoreContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DesktopPlayerConnectedButtonGroup(
+                    menuButton = { hidden ->
+                        PlayerOverflowButton(
+                            menu = playerMenu,
+                            hiddenControls = hidden,
+                            onShowDetailsDialog = { showDetailsDialog = true },
+                            onShowSleepTimerDialog = { showSleepDialog = true },
+                        )
+                    },
                     modifier = Modifier.weight(1f),
                     sectioned = true,
                     touchTarget = 40.dp,

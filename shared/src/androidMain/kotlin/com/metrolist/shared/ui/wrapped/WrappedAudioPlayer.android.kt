@@ -167,7 +167,8 @@ private class AndroidWrappedAudioPlayer(
                 }
             },
         )
-        player.setMediaItem(MediaItem.fromUri(File(path).toURI().toString()))
+        val cue = BridgeHighlights.cue?.invoke(path) ?: 0L
+        player.setMediaItem(MediaItem.fromUri(File(path).toURI().toString()), cue)
         player.prepare()
         checkNotNull(withTimeoutOrNull(15_000) { ready.await() })
     }

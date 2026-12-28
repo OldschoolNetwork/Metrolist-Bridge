@@ -109,6 +109,7 @@ enum class ImportSourceType(
 }
 
 object UnifiedPlaylistImporter {
+    var bridgeParser: suspend (String) -> ImportedPlaylistData? = { null }
     private val bareYouTubePlaylistId =
         Regex("""(?:(?:VL)?(?:PL|UU|LL|FL|WL|HL|RD|TL)|OLAK5uy_)[A-Za-z0-9_-]{8,}""", RegexOption.IGNORE_CASE)
 
@@ -209,6 +210,7 @@ object UnifiedPlaylistImporter {
         source: ImportSourceType,
         fallbackTitles: PlaylistImportFallbackTitles?,
     ): Result<ImportedPlaylistData> {
+        bridgeParser(text)?.let { return Result.success(it) }
         val tracks = UniversalPlaylistParser.parse(text)
         if (tracks.isEmpty()) {
             return Result.failure(ImportException(ImportErrorKey.NoTracksRecognized))

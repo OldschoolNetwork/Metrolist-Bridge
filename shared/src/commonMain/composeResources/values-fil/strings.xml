@@ -1964,4 +1964,13 @@
     <string name="settings_resume_prompt_summary">Magtanong bago ipagpatuloy ang naka-save na queue kapag sinimulan ang app</string>
     <string name="settings_player_layout_summary">Baguhin ang ayos ng mga cover at kontrol sa playback</string>
     <string name="settings_filter_q_summary">Kinokontrol ng Q ang lapad o resonance ng napiling filter</string>
+    <string name="bridge_wave">Aking alon</string>
+    <string name="bridge_mixing">Hinahalo</string>
+    <string name="bridge_wave_summary">Mga paborito at bagong kanta</string>
+    <string name="bridge_wave_empty">Mag-like o makinig ulit</string>
+    <string name="bridge_familiar">Pamilyar</string>
+    <string name="bridge_balance">Balanse</string>
+    <string name="bridge_discover">Tuklasin</string>
+    <string name="bridge_limit">Pinakamahaba (min)</string>
+    <string name="bridge_all_albums">I-download lahat ng album</string>
 </resources>

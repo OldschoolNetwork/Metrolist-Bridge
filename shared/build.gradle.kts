@@ -429,6 +429,7 @@ kotlin {
                 dependsOn(getByName("commonMain"))
                 dependencies {
                     implementation(project(":listenTogetherProto"))
+                    implementation("com.google.zxing:core:3.5.3")
                     compileOnly(libs.sentry)
                     implementation(libs.ktor.client.logging)
                     implementation(libs.ktor.client.cio)
@@ -655,7 +656,7 @@ val generateBuildConfig =
                 .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
                 .orElse("")
                 .get()
-        inputs.property("appVersion", appVersion)
+        inputs.property("appVersion", "$appVersion-bridge.17")
         inputs.property("sourceRevision", sourceRevision)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 

@@ -5,6 +5,7 @@
 
 package com.metrolist.android.playback
 
+import com.metrolist.shared.state.SongLikeState
 import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
@@ -150,15 +151,15 @@ class SongDownloadManager(
             !hasRunnableDownloads() || DownloadService.start(context)
         }
 
-    suspend fun downloadAll(songs: List<SongItem>): Int =
+    suspend fun downloadAll(songs: List<SongItem>, mp3: Boolean = false): Int =
         withContext(Dispatchers.IO) {
             val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
             val validSongs =
                 songs
                     .filter { it.id.isNotBlank() }
                     .distinctBy { it.id }
-                    .filterNot { it.id in downloadedIds }
-            val added = enqueue(validSongs)
+                    .filterNot { it.id in downloadedIds && !mp3 }
+            val added = enqueue(validSongs, mp3 = mp3)
             persistence.flush()
             if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
             added
@@ -259,7 +260,37 @@ class SongDownloadManager(
                 if (currentState == null || currentState == DownloadQueueState.CANCELLED || currentState == DownloadQueueState.PAUSED) {
                     return@withContext true
                 }
+                suspend fun exportIfRequested() {
+                    if (task.control.isCancelled || android.os.Build.VERSION.SDK_INT < 29) return
+                    val explicit = queuedRequests().any { it.song.id == song.id && it.exportMp3 }
+                    if (!Settings.shared.bridgeExportMp3 && !explicit) return
+                    val path = checkNotNull(database.dao().cachedAudio(song.id)).filePath
+                    try {
+                        val metadata = try {
+                            kotlinx.coroutines.withTimeoutOrNull(6500L) {
+                                val repo = GlobalYouTubeRepository.instance
+                                val fresh = if (song.album == null || song.thumbnail == null) repo.getSongMetadata(song.id) else null
+                                val album = song.album ?: fresh?.album ?: repo.getSongAlbum(song.id)
+                                song.copy(album = album, thumbnail = fresh?.thumbnail ?: song.thumbnail)
+                            } ?: song
+                        } catch (e: CancellationException) { throw e } catch (_: Exception) { song }
+                        Mp3Export.save(context, metadata, path, task.control)
+                        if (queuedRequests().none { it.state == DownloadQueueState.QUEUED }) {
+                            withContext(Dispatchers.Main) {
+                                android.widget.Toast.makeText(context, R.string.bridge_mp3_saved, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException || task.control.isCancelled) throw e
+                        Timber.tag(TAG).w(e, "MP3 export failed")
+                        withContext(Dispatchers.Main) {
+                            android.widget.Toast.makeText(context, context.getString(R.string.bridge_mp3_fail, song.title), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        throw e
+                    }
+                }
                 if (audioCacheManager.isDownloaded(song.id)) {
+                    exportIfRequested()
                     updateRequest(song.id) { it.copy(state = DownloadQueueState.COMPLETED, updatedAt = System.currentTimeMillis()) }
                     return@withContext true
                 }
@@ -272,13 +303,30 @@ class SongDownloadManager(
                     showAggregateNotification()
                 }
                 if (!downloadFromCache(song, task.control, onProgress)) {
+                    var tries = 0
                     downloadWithResourceRefresh(
-                        resolve = { refresh -> resolve(song, refresh) },
+                        resolve = { refresh ->
+                            tries++
+                            if (tries < 3) resolve(song, refresh) else {
+                                // Last attempt: a fresh bounded direct audio resource, independent of SABR.
+                                val hints = song.toContentHints().forAudioDownload().withStreamCapabilities(
+                                    allowHls = false, allowSabr = false, allowBoundedRange = true,
+                                )
+                                GlobalYouTubeRepository.streamResolver?.resolveRemote(
+                                    song.id, hints, com.metrolist.innertubex.extraction.AudioQuality.AUTO,
+                                    sourceSong = song, refresh = true,
+                                )
+                            }
+                        },
                         isCancelled = { task.control.isCancelled },
                     ) { resource ->
                         audioCacheManager.downloadSong(song = song, resource = resource, control = task.control, onProgress = onProgress)
                     }
                 }
+                if (!task.control.isCancelled && Settings.shared.bridgeLikeDownloads && !SongLikeState.isDisliked(song.id)) {
+                    SongLikeState.addLike(song)
+                }
+                exportIfRequested()
                 synchronized(queueLock) {
                     if (!task.control.isCancelled) {
                         updateRequestLocked(song.id) {
@@ -366,6 +414,7 @@ class SongDownloadManager(
         songs: List<SongItem>,
         trackedPlaylistId: String? = null,
         syncRevision: Long? = null,
+        mp3: Boolean = false,
     ): Int {
         queueRestored.await()
         if (songs.isEmpty()) return 0
@@ -383,10 +432,16 @@ class SongDownloadManager(
                     } else {
                         mergeTrackedPlaylistDownloads(retained, songs, System.currentTimeMillis())
                     }
-                if (merged == retained) return 0
-                writeQueue(merged)
+                val wanted = if (mp3) songs.mapTo(hashSetOf()) { it.id } else emptySet()
+                val finalQueue = if (mp3) merged.map {
+                    if (it.song.id !in wanted) it else if (it.state == DownloadQueueState.COMPLETED)
+                        it.copy(exportMp3 = true, state = DownloadQueueState.QUEUED, updatedAt = System.currentTimeMillis())
+                    else it.copy(exportMp3 = true)
+                } else merged
+                if (finalQueue == retained) return 0
+                writeQueue(finalQueue)
                 val previous = retained.associateBy { it.song.id }
-                merged.count { it != previous[it.song.id] }
+                finalQueue.count { it != previous[it.song.id] }
             }
         return added
     }
@@ -465,7 +520,7 @@ class SongDownloadManager(
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
         val hints = song.toContentHints().forAudioDownload(preferSabr = refresh)
-        val quality = playbackAudioQuality()
+        val quality = if (refresh) com.metrolist.innertubex.extraction.AudioQuality.AUTO else playbackAudioQuality()
         return resolver.resolveRemote(song.id, hints, quality, sourceSong = song, refresh = refresh)
     }
 
@@ -626,6 +681,8 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 ) {
     var lastFailure: Exception? = null
     repeat(DOWNLOAD_RESOURCE_ATTEMPTS) { attempt ->
+        if (attempt > 0) kotlinx.coroutines.delay(500L * attempt)
+        if (isCancelled()) throw CancellationException("Download cancelled")
         val resource =
             try {
                 requireNotNull(resolve(attempt > 0)) { "No playback resource available" }
@@ -649,7 +706,7 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
     throw checkNotNull(lastFailure)
 }
 
-private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
+private const val DOWNLOAD_RESOURCE_ATTEMPTS = 3
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,
@@ -782,6 +839,7 @@ internal data class DownloadRequest(
     val downloadedBytes: Long = 0L,
     val totalBytes: Long? = null,
     val attemptCount: Int = 0,
+    val exportMp3: Boolean = false,
     val lastError: String? = null,
 )
 

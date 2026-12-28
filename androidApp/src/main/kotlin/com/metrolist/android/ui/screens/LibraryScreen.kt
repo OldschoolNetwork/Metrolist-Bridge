@@ -6,13 +6,11 @@
 
 package com.metrolist.android.ui.screens
 
-import android.content.Context
+import com.metrolist.android.R as AndroidWaveResource
+import com.metrolist.shared.generated.resources.wave_manage
+import com.metrolist.shared.generated.resources.bridge_audio
+import com.metrolist.shared.generated.resources.bridge_device
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.os.Handler
-import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -49,7 +47,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -80,7 +77,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -278,14 +274,23 @@ fun LibraryScreen(
     val deleteConfirmation = remember { PlaylistDeleteConfirmation(scope) }
     var exportItem by remember { mutableStateOf<YTItem?>(null) }
     var autoPlaylistToExport by remember { mutableStateOf<LibraryAutoPlaylist?>(null) }
-    var networkAvailable by remember { mutableStateOf(context.isInternetConnected()) }
+    val offline by WaveNetwork.offline.collectAsStateWithLifecycle()
+    val networkAvailable = !offline
     var observedOffline by remember { mutableStateOf(!networkAvailable) }
     val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val topPadding = tabContentTopPadding()
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(Res.string.more_options)
-    val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
+    val autoPlaylists = libraryAutoPlaylists(hasNewUploads).toMutableList().apply {
+        val index = indexOfFirst { it.type == "uploaded" }.let { if (it >= 0) it + 1 else size }
+        add(index, com.metrolist.shared.ui.screens.LibraryAutoPlaylist("device",
+            org.jetbrains.compose.resources.stringResource(com.metrolist.shared.generated.resources.Res.string.bridge_device),
+            org.jetbrains.compose.resources.stringResource(com.metrolist.shared.generated.resources.Res.string.bridge_audio),
+            com.metrolist.shared.ui.icons.MetrolistIcons.Outlined.Devices))
+        add(index + 1, com.metrolist.shared.ui.screens.LibraryAutoPlaylist("wave-hidden",
+            context.getString(AndroidWaveResource.string.wave_feedback), org.jetbrains.compose.resources.stringResource(com.metrolist.shared.generated.resources.Res.string.wave_manage), com.metrolist.shared.ui.icons.MetrolistIcons.Outlined.Tune))
+    }
 
     fun share(
         url: String,
@@ -346,6 +351,7 @@ fun LibraryScreen(
     suspend fun loadAutoPlaylistSongs(type: String): List<SongItem> {
         val songs =
             when (type) {
+                "device" -> deviceMusic(context)
                 "liked" -> {
                     SongLikeState.likedSongs.value.ifEmpty {
                         database
@@ -411,32 +417,6 @@ fun LibraryScreen(
     ) {
         withAutoPlaylistSongs(playlist) { songs ->
             playerConnection?.addToQueue(songs, playNext)
-        }
-    }
-
-    DisposableEffect(context, rootActive) {
-        if (!rootActive) return@DisposableEffect onDispose { }
-        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val mainHandler = Handler(Looper.getMainLooper())
-
-        fun publishCurrentState() {
-            mainHandler.post { networkAvailable = context.isInternetConnected() }
-        }
-        val callback =
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) = publishCurrentState()
-
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    networkCapabilities: NetworkCapabilities,
-                ) = publishCurrentState()
-
-                override fun onLost(network: Network) = publishCurrentState()
-            }
-        connectivityManager.registerDefaultNetworkCallback(callback)
-        onDispose {
-            connectivityManager.unregisterNetworkCallback(callback)
-            mainHandler.removeCallbacksAndMessages(null)
         }
     }
 

@@ -71,6 +71,10 @@ internal fun OnboardingContent(
     previousContent: OnboardingPageContent? = null,
 ) {
     val isTv = LocalIsTv.current
+    if (isTv) {
+        TvSetup(content, preferences) { EditorialFeature(content.page, accounts, onLogin, onRestore) }
+        return
+    }
     val preferredActionFocusRequester = remember { FocusRequester() }
     LaunchedEffect(isTv, content.page, content.isWorking) {
         if (isTv && !content.isWorking) {

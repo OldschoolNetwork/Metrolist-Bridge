@@ -155,10 +155,21 @@ internal class DlnaSession(
             )
         }
         normalizeSonosPlayMode()
-        if (positionMs > 0L) {
-            seekTo(positionMs)
-        }
+        // Some renderers reject Seek until the transport has entered PLAYING.
         if (autoplay) play()
+        if (positionMs > 0L) {
+            try {
+                seekTo(positionMs)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (!autoplay) throw e
+                kotlinx.coroutines.delay(450)
+                try { seekTo(positionMs) }
+                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (_: Exception) { /* A non-seekable renderer can still play from zero. */ }
+            }
+        }
         _state.value =
             CastSessionState(
                 connected = true,
@@ -531,7 +542,7 @@ private fun localHttpRequest(
             uri.rawQuery?.let { append('?').append(it) }
         }
     val host = if (uri.host.contains(':')) "[${uri.host}]" else uri.host
-    return Socket().use { socket ->
+    return Socket(java.net.Proxy.NO_PROXY).use { socket ->
         socket.connect(InetSocketAddress(address, port), HTTP_TIMEOUT_MS)
         socket.soTimeout = HTTP_TIMEOUT_MS
         val output = BufferedOutputStream(socket.getOutputStream())

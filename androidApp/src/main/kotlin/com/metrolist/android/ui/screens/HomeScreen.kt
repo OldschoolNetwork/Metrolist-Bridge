@@ -160,7 +160,8 @@ fun HomeScreen(
             .map { it.toSet() }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = emptySet())
-    val isOffline = !networkState.connected
+    val offlineByRoute by WaveNetwork.offline.collectAsStateWithLifecycle()
+    val isOffline = !networkState.connected || offlineByRoute
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
         !isOffline || item.isAvailableOffline(cachedSongIds)
     }
@@ -290,6 +291,9 @@ fun HomeScreen(
                     }.focusGroup()
                     .focusRestorer(),
             header = { horizontalShelves ->
+                item(key = "bridge_wave") {
+                    if (com.metrolist.shared.settings.Settings.shared.bridgeWaveEnabled) WaveCard() else PersonalMixCard()
+                }
                 if (isTv) {
                     item(key = "tv_refresh") {
                         Button(

@@ -1246,4 +1246,13 @@
     <string name="settings_resume_prompt_summary">ऐप शुरू होने पर सेव की गई कतार फिर चलाने से पहले पूछें</string>
     <string name="settings_player_layout_summary">कवर और प्लेबैक कंट्रोल की जगह बदलें</string>
     <string name="settings_filter_q_summary">Q चुने हुए फ़िल्टर की चौड़ाई या अनुनाद को नियंत्रित करता है</string>
+    <string name="bridge_wave">मेरी लहर</string>
+    <string name="bridge_mixing">मिक्स हो रहा है</string>
+    <string name="bridge_wave_summary">पसंदीदा और नए गाने</string>
+    <string name="bridge_wave_empty">गाने पसंद करें या फिर से सुनें</string>
+    <string name="bridge_familiar">परिचित</string>
+    <string name="bridge_balance">संतुलन</string>
+    <string name="bridge_discover">खोजें</string>
+    <string name="bridge_limit">अधिकतम अवधि (min)</string>
+    <string name="bridge_all_albums">सभी एल्बम डाउनलोड करें</string>
 </resources>

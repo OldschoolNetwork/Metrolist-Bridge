@@ -255,7 +255,7 @@ class WrappedSoundtrack internal constructor(
                         first.join()
                         if (!enabled || session != sessionId) return@supervisorScope
                         var attempts = 1
-                        while (first.isCancelled && cycleExcerpts && attempts < sessionSongs.size) {
+                        while (first.isCancelled && attempts < sessionSongs.size) {
                             failed = true
                             songIndex = (songIndex + 1) % sessionSongs.size
                             first = async { files.prepare(sessionSongs[songIndex]) }
@@ -512,6 +512,10 @@ class WrappedSoundtrack internal constructor(
         // The normal player stays loaded, preserving duplicate queue entries, radio state and shuffle order.
         if (resumeNormalPlayback) controller.togglePlayPause()
     }
+}
+
+object BridgeHighlights {
+    var cue: (suspend (String) -> Long)? = null
 }
 
 internal interface WrappedAudioPlayer {

@@ -108,6 +108,7 @@ fun AboutScreen(
     onNavigateBack: (() -> Unit)? = null,
     onOpenCommunityLink: ((AboutCommunityLink) -> Unit)? = null,
     onDevtoolsUnlocked: () -> Unit = {},
+    afterHeader: @Composable () -> Unit = {},
     onPlayFavoriteSong: ((videoId: String) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -210,6 +211,7 @@ fun AboutScreen(
                 onLogoClick = ::handleLogoClick,
             )
 
+            afterHeader()
             CommunitySection(
                 text = text,
                 onOpenLink = openCommunityLink,

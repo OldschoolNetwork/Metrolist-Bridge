@@ -269,4 +269,13 @@
     <string name="lyrics_timing_word_synced">Žodžiais sinchronizuoti dainų žodžiai</string>
     <string name="song_cache_location_custom">Pasirinktinis aplankas</string>
     <string name="song_cache_location_custom_desc">Pasirinktinis aplankas, pasirinktas per Storage Access Framework</string>
+    <string name="bridge_wave">Mano banga</string>
+    <string name="bridge_mixing">Maišoma</string>
+    <string name="bridge_wave_summary">Mėgstami ir nauji kūriniai</string>
+    <string name="bridge_wave_empty">Pažymėkite mėgstamus arba klausykite dar kartą</string>
+    <string name="bridge_familiar">Pažįstami</string>
+    <string name="bridge_balance">Balansas</string>
+    <string name="bridge_discover">Atrasti</string>
+    <string name="bridge_limit">Maks. trukmė (min)</string>
+    <string name="bridge_all_albums">Atsisiųsti visus albumus</string>
 </resources>

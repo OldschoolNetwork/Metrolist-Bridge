@@ -2,6 +2,9 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import android.content.Context
+import com.metrolist.android.BuildConfig
+import com.metrolist.shared.generated.resources.bridge_notes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +56,8 @@ fun ReleaseNotesSheet(
                     fontWeight = FontWeight.Bold,
                 )
             }
+            item { Text("Bridge 14.1.0 · 15", style = MaterialTheme.typography.titleMedium) }
+            item { Text(stringResource(Res.string.bridge_notes)) }
             item { GitHubMarkdown(markdownState) }
             item {
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
@@ -61,4 +66,14 @@ fun ReleaseNotesSheet(
             }
         }
     }
+}
+
+internal fun bridgeRelease(context: Context): GitHubRelease {
+    val language = context.resources.configuration.locales[0].language
+    val file = if (language == "ru") "changes-ru.md" else "changes.md"
+    return GitHubRelease(
+        tagName = BuildConfig.VERSION_NAME,
+        body = context.assets.open("musicbridge/$file").bufferedReader().use { it.readText() },
+        htmlUrl = "https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.1.0",
+    )
 }

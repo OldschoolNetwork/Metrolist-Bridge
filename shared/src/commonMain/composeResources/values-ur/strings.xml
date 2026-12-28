@@ -329,4 +329,13 @@
     <string name="settings_resume_prompt_summary">ایپ شروع ہونے پر محفوظ قطار دوبارہ چلانے سے پہلے پوچھیں</string>
     <string name="settings_player_layout_summary">کور اور پلے بیک کنٹرولز کی ترتیب بدلیں</string>
     <string name="settings_filter_q_summary">Q منتخب فلٹر کی چوڑائی یا ریزونینس کو کنٹرول کرتا ہے</string>
+    <string name="bridge_wave">میری لہر</string>
+    <string name="bridge_mixing">مکسنگ</string>
+    <string name="bridge_wave_summary">پسندیدہ اور نئے گانے</string>
+    <string name="bridge_wave_empty">گانے پسند کریں یا دوبارہ سنیں</string>
+    <string name="bridge_familiar">مانوس</string>
+    <string name="bridge_balance">متوازن</string>
+    <string name="bridge_discover">دریافت</string>
+    <string name="bridge_limit">زیادہ سے زیادہ دورانیہ (min)</string>
+    <string name="bridge_all_albums">تمام البمز ڈاؤن لوڈ کریں</string>
 </resources>

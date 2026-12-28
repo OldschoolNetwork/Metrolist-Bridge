@@ -428,4 +428,13 @@
     <string name="lastfm_service_error">Innlogging på Last.fm er utilgjengeleg. Prøv igjen seinare.</string>
     <string name="song_cache_location_custom">Tilpassa mappe</string>
     <string name="song_cache_location_custom_desc">Tilpassa mappe vald via Storage Access Framework</string>
+    <string name="bridge_wave">Mi bølgje</string>
+    <string name="bridge_mixing">Miksar</string>
+    <string name="bridge_wave_summary">Favorittar og nye funn</string>
+    <string name="bridge_wave_empty">Lik songar eller lytt på nytt</string>
+    <string name="bridge_familiar">Kjende</string>
+    <string name="bridge_balance">Balanse</string>
+    <string name="bridge_discover">Utforsk</string>
+    <string name="bridge_limit">Maks. lengd (min)</string>
+    <string name="bridge_all_albums">Last ned alle album</string>
 </resources>

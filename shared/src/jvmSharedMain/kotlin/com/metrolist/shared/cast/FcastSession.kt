@@ -73,7 +73,7 @@ internal class FcastSession(
     private val appVersion: String,
 ) : CastSession {
     private val json = Json { ignoreUnknownKeys = true }
-    private val socket = Socket()
+    private val socket = Socket(java.net.Proxy.NO_PROXY)
     private val writeLock = Any()
     private val mediaStateLock = Any()
     private lateinit var input: BufferedInputStream

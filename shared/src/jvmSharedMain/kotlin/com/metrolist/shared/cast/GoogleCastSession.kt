@@ -176,13 +176,20 @@ internal fun googleCastMediaInformation(
 ): JsonObject =
     buildJsonObject {
         put("contentId", mediaUrl)
-        put("streamType", "BUFFERED")
-        put("contentType", requireNotNull(media.resource.mimeType).substringBefore(';').trim())
-        put("duration", media.durationMs / 1000.0)
+        if (media.resource.isLive && media.resource.mimeType == "application/x-mpegURL") {
+            put("streamType", "LIVE")
+            put("contentType", "application/x-mpegURL")
+            put("hlsSegmentFormat", "TS")
+            put("hlsVideoSegmentFormat", "MPEG2_TS")
+        } else {
+            put("streamType", "BUFFERED")
+            put("contentType", requireNotNull(media.resource.mimeType).substringBefore(';').trim())
+            put("duration", media.durationMs / 1000.0)
+        }
         put(
             "metadata",
             buildJsonObject {
-                put("metadataType", 3)
+                put("metadataType", if (media.resource.isLive) 0 else 3)
                 put("title", media.title)
                 media.artist?.takeIf(String::isNotBlank)?.let { put("artist", it) }
                 media.album?.takeIf(String::isNotBlank)?.let { put("albumName", it) }
@@ -213,6 +220,9 @@ internal class GoogleCastSession(
     private var positionUpdatedAt = TimeSource.Monotonic.markNow()
     private var transportId: String? = null
     private var receiverSessionId: String? = null
+    @Volatile private var loadingLiveStream = false
+    private val liveSample = MutableStateFlow<Pair<Long, Long?>?>(null)
+    val liveClock = liveSample.asStateFlow()
     private var mediaSessionId: Int? = null
     private val mediaSessionGenerations = mutableMapOf<Int, Long>()
 
@@ -271,6 +281,7 @@ internal class GoogleCastSession(
             positionUpdatedAt = TimeSource.Monotonic.markNow()
         }
         mediaSessionId = null
+        loadingLiveStream = media.resource.isLive
         pendingMediaGeneration = mediaGeneration
         val response =
             request(MEDIA_NAMESPACE, requireNotNull(transportId), "LOAD") {
@@ -280,7 +291,7 @@ internal class GoogleCastSession(
                     googleCastMediaInformation(mediaUrl, media),
                 )
                 put("autoplay", autoplay)
-                put("currentTime", positionMs / 1000.0)
+                if (!media.resource.isLive) put("currentTime", positionMs / 1000.0)
             }
         check(response.type() == "MEDIA_STATUS") { "Cast load rejected: ${response.type()}" }
         updateMediaStatus(response, loadedMediaGeneration = mediaGeneration)
@@ -291,11 +302,12 @@ internal class GoogleCastSession(
                     var lastStatusRequest = TimeSource.Monotonic.markNow()
                     _state.map { it.isPlaying && !it.isBuffering }.distinctUntilChanged().collectLatest { advancing ->
                         while (isActive && !closed) {
+                            val interval = if (loadingLiveStream) 1500L else STATUS_INTERVAL_MS
                             val statusDelayMs =
-                                (STATUS_INTERVAL_MS - lastStatusRequest.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L)
-                            delay(minOf(if (advancing) POSITION_INTERVAL_MS else STATUS_INTERVAL_MS, statusDelayMs).milliseconds)
+                                (interval - lastStatusRequest.elapsedNow().inWholeMilliseconds).coerceAtLeast(1L)
+                            delay(minOf(if (advancing) POSITION_INTERVAL_MS else interval, statusDelayMs).milliseconds)
                             updatePlaybackPosition()
-                            if (lastStatusRequest.elapsedNow().inWholeMilliseconds < STATUS_INTERVAL_MS) continue
+                            if (lastStatusRequest.elapsedNow().inWholeMilliseconds < interval) continue
                             lastStatusRequest = TimeSource.Monotonic.markNow()
                             val ok =
                                 runCatching {
@@ -509,6 +521,12 @@ internal class GoogleCastSession(
         updatePlaybackPosition()
         val current = _state.value
         val playerState = status["playerState"]?.jsonPrimitive?.contentOrNull
+        if (loadingLiveStream && playerState == "PLAYING") {
+            // Only the device's raw observations, never the interpolated position.
+            val time = status["currentTime"]?.jsonPrimitive?.doubleOrNull
+            val edge = (status["liveSeekableRange"] as? JsonObject)?.get("end")?.jsonPrimitive?.doubleOrNull
+            if (time != null && time.isFinite()) liveSample.value = (time * 1000).toLong() to edge?.let { (it * 1000).toLong() }
+        }
         val idleReason = status["idleReason"]?.jsonPrimitive?.contentOrNull
         if (playerState == "IDLE" && idleReason == "ERROR") {
             close()
@@ -523,7 +541,9 @@ internal class GoogleCastSession(
         _state.value =
             current.copy(
                 isPlaying = playerState == "PLAYING" || playerState == "BUFFERING",
-                isBuffering = playerState == "BUFFERING",
+                // Only an explicit PAUSED response should pause the local audio source.
+                isBuffering = playerState == "BUFFERING" ||
+                    (loadingLiveStream && playerState != "PLAYING" && playerState != "PAUSED"),
                 positionMs =
                     status["currentTime"]
                         ?.jsonPrimitive
@@ -531,7 +551,7 @@ internal class GoogleCastSession(
                         ?.times(1000.0)
                         ?.toLong() ?: current.positionMs,
                 durationMs = duration?.times(1000.0)?.toLong() ?: current.durationMs,
-                hasEnded = playerState == "IDLE" && idleReason == "FINISHED",
+                hasEnded = playerState == "IDLE" && (idleReason == "FINISHED" || (current.durationMs == 0L && idleReason == "CANCELLED")),
                 mediaGeneration = statusMediaGeneration,
             )
     }

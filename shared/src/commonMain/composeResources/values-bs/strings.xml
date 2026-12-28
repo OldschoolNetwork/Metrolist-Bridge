@@ -435,4 +435,13 @@
     <string name="lastfm_service_error">Prijava na Last.fm nije dostupna. Pokušajte ponovo kasnije.</string>
     <string name="song_cache_location_custom">Prilagođena fascikla</string>
     <string name="song_cache_location_custom_desc">Prilagođena fascikla izabrana putem Storage Access Frameworka</string>
+    <string name="bridge_wave">Moj val</string>
+    <string name="bridge_mixing">Miksanje</string>
+    <string name="bridge_wave_summary">Omiljene i nove pjesme</string>
+    <string name="bridge_wave_empty">Označite ili ponovite pjesme</string>
+    <string name="bridge_familiar">Poznato</string>
+    <string name="bridge_balance">Balans</string>
+    <string name="bridge_discover">Otkrij</string>
+    <string name="bridge_limit">Maks. trajanje (min)</string>
+    <string name="bridge_all_albums">Preuzmi sve albume</string>
 </resources>

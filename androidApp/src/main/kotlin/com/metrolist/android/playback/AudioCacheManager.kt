@@ -312,6 +312,17 @@ class AudioCacheManager(
     ): PlaybackResource? =
         withContext(Dispatchers.IO) {
             val songId = song.id
+            if (songId.startsWith("local_device_") || songId.startsWith("local_open_")) {
+                val url = if (songId.startsWith("local_open_")) {
+                    com.metrolist.android.ui.screens.OpenAudio.url(songId) ?: return@withContext null
+                } else {
+                    val mediaId = songId.removePrefix("local_device_").toLongOrNull() ?: return@withContext null
+                    android.content.ContentUris.withAppendedId(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId).toString()
+                }
+                return@withContext PlaybackResource(videoId = songId, url = url, headers = emptyMap(),
+                    loudnessDb = null, expiresAt = null, clientName = "local", profileId = CACHED_AUDIO_PROFILE_ID,
+                    durationSeconds = song.duration, requireBoundedRange = false, allowPlaybackTrackingFallback = false)
+            }
             val entry = database.dao().cachedAudio(songId) ?: return@withContext null
             val fileSize = audioSize(entry.filePath)
             if (!audioAvailable(entry.filePath)) {

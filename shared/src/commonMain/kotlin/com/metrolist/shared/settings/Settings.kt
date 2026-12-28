@@ -14,6 +14,10 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.backup.AutoBackupFrequency
+import com.metrolist.shared.constants.BridgeDjVoiceKey
+import com.metrolist.shared.constants.BridgeDjOrderKey
+import com.metrolist.shared.constants.BridgeCastVideoKey
+import com.metrolist.shared.constants.BridgeDjRhythmicFxKey
 import com.metrolist.shared.constants.ActiveLyricsAboveArtworkKey
 import com.metrolist.shared.constants.ActiveLyricsTextPositionKey
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
@@ -77,6 +81,7 @@ import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
 import com.metrolist.shared.constants.DelegatedSessionIdKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
+import com.metrolist.shared.constants.DesktopBridgeProxyKey
 import com.metrolist.shared.constants.DesktopRenderBackendKey
 import com.metrolist.shared.constants.DesktopStoppedDownloadIdsJsonKey
 import com.metrolist.shared.constants.DesktopWindowPlacementKey
@@ -461,6 +466,7 @@ class Settings(
     var playerActionsAtBottom by preference(PlayerActionsAtBottomKey, false)
     var cropAlbumArt by preference(true)
     var swapPlayerControls by preference(false)
+    var desktopPlayButtonLabel by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
     var densityScaleFactor by preference(DensityScaleKey, 1f)
@@ -539,6 +545,10 @@ class Settings(
 
     var globalLyricsOffsetMs by preference(GlobalLyricsOffsetMsKey, 0)
     var lyricsAnimationStyle by preference("Apple")
+    var bridgeLyricWeight by preference(700f)
+    var bridgeLetterSpacing by preference(-0.5f)
+    var bridgeTvKey by preference(82)
+    var bridgeTvHintSeen by preference(false)
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
     var lyricsPlusLighter by preference(LyricsPlusLighterKey, true)
@@ -667,6 +677,46 @@ class Settings(
     var downloadLocation by preference("INTERNAL")
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
+    var bridgeLikeDownloads by preference(false)
+    var bridgeDeleteOnUnlike by preference(false)
+    var bridgeExportMp3 by preference(false)
+    var bridgeEmbedLyrics by preference(false)
+    var bridgeWaveEnabled by preference(true)
+    var desktopWaveQueue by preference("")
+    var bridgeWaveDownloadCount by preference(100)
+    var bridgeWaveMode by preference("")
+    var bridgeWaveValue by preference("")
+    var bridgeWaveArtist by preference("")
+    var bridgeWaveCount by preference(20)
+    var bridgeDjVoice by preference(BridgeDjVoiceKey, false)
+    var bridgeDjOrder by preference(BridgeDjOrderKey, false)
+    var bridgeCastVideo by preference(BridgeCastVideoKey, true)
+    var bridgeDjFade by preference(false)
+    var bridgeDjRhythmicFx by preference(BridgeDjRhythmicFxKey, true)
+    var bridgeDjCloud by preference(false)
+    var bridgeDjProvider by preference("Gemini")
+    var bridgeDjModel by preference("gemini-flash-lite-latest")
+    var bridgeWaveProvider by preference("")
+    var bridgeWaveModel by preference("")
+    var bridgePlaylistProvider by preference("")
+    var bridgePlaylistModel by preference("")
+
+    fun bridgeAiSelection(playlist: Boolean): Pair<String, String> {
+        val provider = if (playlist) bridgePlaylistProvider else bridgeWaveProvider
+        val model = if (playlist) bridgePlaylistModel else bridgeWaveModel
+        return if (provider.isEmpty()) lyricsAiProvider to lyricsAiModel else provider to model
+    }
+
+    fun bridgeCredentials(provider: String): Pair<String, String> {
+        val preset = AiProviderPresets.find(provider)
+        val (key, endpoint) = lyricsAiCredentials(provider)
+        if (provider == lyricsAiProvider && preset?.editableEndpoint == true) return key to endpoint
+        return key to preset?.endpoint.orEmpty()
+    }
+    var bridgeWaveExclusions by preference("")
+    var bridgeWaveLanguageFilter by preference("")
+    var bridgeWaveNovelty by preference(1)
+    var bridgeWaveMaxMinutes by preference(10)
     var autoDownloadSavedCollections by preference(false)
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
     var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
@@ -758,7 +808,7 @@ class Settings(
     var listenTogetherSyncHostVolume by preference(true)
     var listenTogetherBlockedUsers by preference("")
 
-    var deviceConnectEnabled by preference(false)
+    var deviceConnectEnabled by preference(true)
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
@@ -786,6 +836,7 @@ class Settings(
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
     var desktopRenderBackend by preference(DesktopRenderBackendKey, "AUTO")
+    var desktopBridgeProxy by preference(DesktopBridgeProxyKey, "")
 
     /** Disabling Devtools clears playback overrides because playback reads them even while Devtools are hidden. */
     fun setDevtoolsEnabled(enabled: Boolean) {
@@ -1470,6 +1521,7 @@ class Settings(
                     CarLightsDeviceNameKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",
+                    "desktopWaveQueue",
                     "desktopOnboardingComplete",
                     "desktopOnboardingInitialized",
                     "desktopPendingOnboardingSentryConsent",
@@ -1493,6 +1545,7 @@ class Settings(
                     DevtoolsPlaybackClientKey,
                     DevtoolsBenchmarkClientsKey,
                     DesktopRenderBackendKey,
+                    DesktopBridgeProxyKey,
                     "playbackClientHealthJson",
                     "appleMusicArtistCacheJson",
                     LastFmArtistCacheJsonKey,

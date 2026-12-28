@@ -1,3 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="bridge_wave">Ombakku</string>
+    <string name="bridge_mixing">Nyampur</string>
+    <string name="bridge_wave_summary">Favorit lan lagu anyar</string>
+    <string name="bridge_wave_empty">Senengi utawa rungokna maneh</string>
+    <string name="bridge_familiar">Wis kenal</string>
+    <string name="bridge_balance">Imbang</string>
+    <string name="bridge_discover">Temokake</string>
+    <string name="bridge_limit">Suwene maksimal (min)</string>
+    <string name="bridge_all_albums">Undhuh kabeh album</string>
 </resources>

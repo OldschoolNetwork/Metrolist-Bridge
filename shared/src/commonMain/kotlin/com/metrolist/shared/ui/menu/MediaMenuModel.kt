@@ -799,7 +799,7 @@ private fun primaryActions(
 }
 
 @Composable
-internal fun queueActions(
+fun queueActions(
     onDismiss: () -> Unit,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,

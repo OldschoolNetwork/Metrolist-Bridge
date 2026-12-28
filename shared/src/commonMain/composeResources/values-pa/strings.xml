@@ -403,4 +403,13 @@
     <string name="lastfm_service_error">Last.fm ਵਿੱਚ ਸਾਈਨ ਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
     <string name="song_cache_location_custom">ਕਸਟਮ ਫੋਲਡਰ</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework ਰਾਹੀਂ ਚੁਣਿਆ ਕਸਟਮ ਫੋਲਡਰ</string>
+    <string name="bridge_wave">ਮੇਰੀ ਲਹਿਰ</string>
+    <string name="bridge_mixing">ਮਿਕਸ ਹੋ ਰਿਹਾ ਹੈ</string>
+    <string name="bridge_wave_summary">ਮਨਪਸੰਦ ਅਤੇ ਨਵੇਂ ਗੀਤ</string>
+    <string name="bridge_wave_empty">ਗੀਤ ਪਸੰਦ ਕਰੋ ਜਾਂ ਦੁਬਾਰਾ ਸੁਣੋ</string>
+    <string name="bridge_familiar">ਜਾਣੇ-ਪਛਾਣੇ</string>
+    <string name="bridge_balance">ਸੰਤੁਲਨ</string>
+    <string name="bridge_discover">ਖੋਜੋ</string>
+    <string name="bridge_limit">ਵੱਧ ਤੋਂ ਵੱਧ ਸਮਾਂ (min)</string>
+    <string name="bridge_all_albums">ਸਾਰੀਆਂ ਐਲਬਮਾਂ ਡਾਊਨਲੋਡ ਕਰੋ</string>
 </resources>

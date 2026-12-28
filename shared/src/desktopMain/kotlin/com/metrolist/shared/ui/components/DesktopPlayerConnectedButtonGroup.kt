@@ -2,13 +2,13 @@
 
 package com.metrolist.shared.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,16 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +36,6 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,7 +49,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,6 +119,7 @@ fun DesktopPlayerConnectedButtonGroup(
     isDeviceConnectActive: Boolean = false,
     touchTarget: Dp = 40.dp,
     sectioned: Boolean = false,
+    menuButton: @Composable (List<PlayerControlAction>) -> Unit,
 ) {
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
     val height = if (compact) 36.dp else touchTarget
@@ -269,241 +264,185 @@ fun DesktopPlayerConnectedButtonGroup(
     val filledTonalToggleButtonDefaults = FilledTonalToggleButtonDefaults.colors()
     val minimumTouchTarget = LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp }
 
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        val groups =
-            if (sectioned) {
-                listOf(leftActions, listOf(volumeAction) + rightActions)
-            } else {
-                listOf(leftActions + volumeAction + rightActions)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
+        val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
+        val buttonWidth = (height + 8.dp).coerceAtLeast(minimumTouchTarget)
+        val menuWidth = 36.dp.coerceAtLeast(minimumTouchTarget)
+        val density = LocalDensity.current
+        val slots =
+            with(density) {
+                val remaining = constraints.maxWidth - menuWidth.roundToPx() - (if (sectioned) spacing.roundToPx() else 0)
+                (remaining / (buttonWidth.roundToPx() + spacing.roundToPx())).coerceAtLeast(0)
             }
-        groups.forEachIndexed { groupIndex, actions ->
-            if (groupIndex > 0) Spacer(Modifier.weight(1f))
-            var measuredWidth by remember(groupIndex, sectioned) { mutableIntStateOf(0) }
-            var overflowWidth by remember(groupIndex, sectioned) { mutableIntStateOf(0) }
-            val density = LocalDensity.current
-            val spacingPx = with(density) { ButtonGroupDefaults.ConnectedSpaceBetween.toPx() }
-            val itemWidthPx = with(density) { (height + 8.dp).coerceAtLeast(minimumTouchTarget).toPx() }
-            val overflowWidthPx =
-                if (overflowWidth > 0) {
-                    overflowWidth.toFloat()
-                } else {
-                    with(density) { 40.dp.coerceAtLeast(minimumTouchTarget).toPx() }
-                }
-            val lastVisibleIndex =
-                remember(measuredWidth, actions.size, itemWidthPx, spacingPx, overflowWidthPx) {
-                    playerControlLastVisibleIndex(measuredWidth.toFloat(), actions.size, itemWidthPx, spacingPx, overflowWidthPx)
-                }
-            ButtonGroup(
-                overflowIndicator = { menuState ->
-                    ButtonGroupDefaults.OverflowIndicator(
-                        menuState = menuState,
-                        // Square, so it is a circle like the other icon-only buttons.
-                        modifier = Modifier.size(height).onSizeChanged { size -> overflowWidth = size.width },
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor =
-                                    if (menuState.isShowing) {
-                                        MaterialTheme.colorScheme.secondary
-                                    } else {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    },
-                                contentColor =
-                                    if (menuState.isShowing) {
-                                        MaterialTheme.colorScheme.onSecondary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    },
-                            ),
-                    )
-                },
-                expandedRatio = 1f,
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .height(height)
-                        .onSizeChanged { measuredWidth = it.width }
-                        .then(if (sectioned) Modifier else Modifier.weight(1f, fill = false))
-                        .playerControlBlend(),
-            ) {
-                actions.forEachIndexed { index, action ->
-                    customItem(
-                        buttonGroupContent = {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            val startsSegment = index == 0
-                            val endsSegment = index == lastVisibleIndex
-                            Box {
-                                ToggleButton(
-                                    checked = action.checked == true,
-                                    interactionSource = interactionSource,
-                                    onCheckedChange = { action.onClick() },
-                                    enabled = action.enabled,
-                                    shapes =
-                                        when {
-                                            startsSegment && endsSegment -> {
-                                                ButtonGroupDefaults.connectedLeadingButtonShapes(
-                                                    shape = CircleShape,
-                                                    pressedShape = CircleShape,
-                                                    checkedShape = CircleShape,
-                                                )
-                                            }
 
-                                            startsSegment -> {
-                                                ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                            }
+        // Keep volume within reach while moving the remaining actions into the song menu.
+        val left = leftActions.take((slots - 1).coerceAtLeast(0))
+        val outputActions = listOf(volumeAction) + rightActions
+        val right = outputActions.take(slots - left.size)
+        val hidden = leftActions.drop(left.size) + outputActions.drop(right.size)
+        val groups = if (sectioned) listOf(left, right) else listOf(left + right)
+        Row(
+            modifier = if (sectioned) Modifier.fillMaxWidth() else Modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            groups.forEachIndexed { groupIndex, actions ->
+                if (groupIndex > 0) Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.height(height).playerControlBlend(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actions.forEachIndexed { index, action ->
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val startsSegment = index == 0
+                        val endsSegment = index == actions.lastIndex
+                        Box {
+                            ToggleButton(
+                                checked = action.checked == true,
+                                interactionSource = interactionSource,
+                                onCheckedChange = { action.onClick() },
+                                enabled = action.enabled,
+                                shapes =
+                                    when {
+                                        startsSegment && endsSegment -> {
+                                            ButtonGroupDefaults.connectedLeadingButtonShapes(
+                                                shape = CircleShape,
+                                                pressedShape = CircleShape,
+                                                checkedShape = CircleShape,
+                                            )
+                                        }
 
-                                            endsSegment -> {
-                                                ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                            }
+                                        startsSegment -> {
+                                            ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        }
 
-                                            else -> {
-                                                ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                            }
-                                        }.let { it.copy(pressedShape = it.shape, checkedShape = it.shape) }.withStaticCorners(),
-                                    colors =
-                                        FilledTonalToggleButtonDefaults.colors(
-                                            containerColor =
-                                                filledTonalToggleButtonDefaults.containerColor.copy(
-                                                    alpha = if (darkTheme) 0.5f else 1f,
-                                                ),
-                                        ),
-                                    contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
-                                    modifier =
-                                        Modifier
-                                            .navigationPopupSource()
-                                            .height(height)
-                                            .then(
-                                                if (action.text !=
-                                                    null
-                                                ) {
-                                                    Modifier.widthIn(min = height + 8.dp)
-                                                } else {
-                                                    Modifier.width(height + 8.dp)
-                                                },
-                                            ).then(
-                                                if (action ===
-                                                    volumeAction
-                                                ) {
-                                                    Modifier
-                                                        .onPreviewKeyEvent { event ->
-                                                            if (event.key in
-                                                                listOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.Spacebar)
-                                                            ) {
-                                                                if (event.type == KeyEventType.KeyDown) keyboardVolume = true
-                                                                true
-                                                            } else {
-                                                                false
-                                                            }
-                                                        }.hoverable(
-                                                            volumeHover,
-                                                        ).then(volumeScrollModifier)
-                                                } else {
-                                                    Modifier
-                                                },
+                                        endsSegment -> {
+                                            ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        }
+
+                                        else -> {
+                                            ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                        }
+                                    }.let { it.copy(pressedShape = it.shape, checkedShape = it.shape) }.withStaticCorners(),
+                                colors =
+                                    FilledTonalToggleButtonDefaults.colors(
+                                        containerColor =
+                                            filledTonalToggleButtonDefaults.containerColor.copy(
+                                                alpha = if (darkTheme) 0.5f else 1f,
                                             ),
-                                ) {
-                                    if (action.text !=
-                                        null
-                                    ) {
-                                        Text(
-                                            action.text,
-                                            maxLines = 1,
-                                            modifier =
-                                                Modifier.semantics {
-                                                    contentDescription =
-                                                        action.contentDescription
-                                                },
-                                        )
-                                    } else {
-                                        Icon(action.icon, action.contentDescription, Modifier.size(iconSize))
-                                    }
-                                }
-                                if (action === volumeAction) {
-                                    // Fade and scale like the app's other popups instead of appearing at once.
-                                    PopupVisibility(visible = showVolume || keyboardVolume) {
-                                        Popup(
-                                            popupPositionProvider = remember { VolumePopupPosition },
-                                            onDismissRequest = {
-                                                showVolume = false
-                                                keyboardVolume = false
-                                            },
-                                            properties = PopupProperties(focusable = keyboardVolume),
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(20.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f),
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                                modifier =
-                                                    Modifier
-                                                        .popupMotion()
-                                                        .hoverable(popupHover)
-                                                        .padding(bottom = 8.dp)
-                                                        .then(volumeScrollModifier),
+                                    ),
+                                contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
+                                modifier =
+                                    Modifier
+                                        .navigationPopupSource()
+                                        .height(height)
+                                        .then(
+                                            if (action.text !=
+                                                null
                                             ) {
-                                                Column(
-                                                    modifier = Modifier.padding(12.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    Text(
-                                                        text = volumeFormat.format(sliderState.value.toDouble()),
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        maxLines = 1,
-                                                    )
-                                                    VerticalSlider(
-                                                        state = sliderState,
-                                                        onValueChange = onVolumeChange,
-                                                        topToBottom = false,
-                                                        interactionSource = sliderInteraction,
-                                                        modifier =
-                                                            Modifier.height(200.dp).semantics {
-                                                                contentDescription =
-                                                                    volumeLabel
-                                                            },
-                                                        track = {
-                                                            SliderDefaults.Track(
-                                                                sliderState = it,
-                                                                trackCornerSize = Dp.Unspecified,
-                                                                modifier = Modifier.width(32.dp),
-                                                            )
+                                                Modifier.widthIn(min = height + 8.dp)
+                                            } else {
+                                                Modifier.width(height + 8.dp)
+                                            },
+                                        ).then(
+                                            if (action ===
+                                                volumeAction
+                                            ) {
+                                                Modifier
+                                                    .onPreviewKeyEvent { event ->
+                                                        if (event.key in
+                                                            listOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.Spacebar)
+                                                        ) {
+                                                            if (event.type == KeyEventType.KeyDown) keyboardVolume = true
+                                                            true
+                                                        } else {
+                                                            false
+                                                        }
+                                                    }.hoverable(
+                                                        volumeHover,
+                                                    ).then(volumeScrollModifier)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                            ) {
+                                if (action.text !=
+                                    null
+                                ) {
+                                    Text(
+                                        action.text,
+                                        maxLines = 1,
+                                        modifier =
+                                            Modifier.semantics {
+                                                contentDescription =
+                                                    action.contentDescription
+                                            },
+                                    )
+                                } else {
+                                    Icon(action.icon, action.contentDescription, Modifier.size(iconSize))
+                                }
+                            }
+                            if (action === volumeAction) {
+                                // Fade and scale like the app's other popups instead of appearing at once.
+                                PopupVisibility(visible = showVolume || keyboardVolume) {
+                                    Popup(
+                                        popupPositionProvider = remember { VolumePopupPosition },
+                                        onDismissRequest = {
+                                            showVolume = false
+                                            keyboardVolume = false
+                                        },
+                                        properties = PopupProperties(focusable = keyboardVolume),
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(0.75f),
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                            modifier =
+                                                Modifier
+                                                    .popupMotion()
+                                                    .hoverable(popupHover)
+                                                    .padding(bottom = 8.dp)
+                                                    .then(volumeScrollModifier),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(
+                                                    text = volumeFormat.format(sliderState.value.toDouble()),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    maxLines = 1,
+                                                )
+                                                VerticalSlider(
+                                                    state = sliderState,
+                                                    onValueChange = onVolumeChange,
+                                                    topToBottom = false,
+                                                    interactionSource = sliderInteraction,
+                                                    modifier =
+                                                        Modifier.height(200.dp).semantics {
+                                                            contentDescription =
+                                                                volumeLabel
                                                         },
-                                                    )
-                                                }
+                                                    track = {
+                                                        SliderDefaults.Track(
+                                                            sliderState = it,
+                                                            trackCornerSize = Dp.Unspecified,
+                                                            modifier = Modifier.width(32.dp),
+                                                        )
+                                                    },
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
-                        },
-                        menuContent = { menu ->
-                            val overflowIndex = (index - lastVisibleIndex - 1).coerceAtLeast(0)
-                            val overflowCount = (actions.size - lastVisibleIndex - 1).coerceAtLeast(1)
-                            val shape = MenuDefaults.itemShape(overflowIndex, overflowCount).shape
-                            DropdownMenuItem(
-                                shape = shape,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                        .background(MenuDefaults.groupStandardContainerColor, shape),
-                                text = { Text(action.contentDescription) },
-                                leadingIcon = { Icon(action.icon, null) },
-                                trailingContent = {
-                                    when {
-                                        action.trailingText != null -> Text(action.trailingText)
-                                        action.checked == true -> Icon(MetrolistIcons.Default.Check, null)
-                                    }
-                                },
-                                onClick = {
-                                    action.onClick()
-                                    menu.dismiss()
-                                },
-                                enabled = action.enabled,
-                            )
-                        },
-                    )
+                        }
+                    }
                 }
             }
+            menuButton(hidden)
         }
     }
 }

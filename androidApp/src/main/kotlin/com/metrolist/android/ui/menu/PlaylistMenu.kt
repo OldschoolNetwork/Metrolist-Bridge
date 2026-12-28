@@ -36,7 +36,7 @@ fun PlaylistMenu(
     val playlist = localizedBuiltinPlaylist(playlist)
     val download = rememberMediaDownloadAction(playlist, onDismiss, onDownload, loadSongs)
     val pin = rememberSpeedDialToggle(playlist)
-    val model =
+    val originalModel =
         playlistMediaMenuModel(
             playlist = playlist,
             isFavorite = isFavorite,
@@ -60,6 +60,7 @@ fun PlaylistMenu(
             additionalActions = additionalActions,
             onDelete = onDelete,
         )
+    val model = originalModel.withBridgeDownloads(playlist, onDismiss, loadSongs)
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {
         MediaMenuSheetContent(model)
     }

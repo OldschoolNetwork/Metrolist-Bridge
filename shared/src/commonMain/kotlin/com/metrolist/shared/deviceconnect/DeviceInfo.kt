@@ -15,6 +15,7 @@ enum class DeviceConnectDeviceType(
     val wireName: String,
 ) {
     ANDROID_PHONE("android_phone"),
+    ANDROID_TV("android_tv"),
     DESKTOP("desktop"),
     ANDROID_AUTO("android_auto"),
     WEAR_OS("wear_os"),
@@ -35,6 +36,8 @@ internal fun selectDeviceConnectDeviceType(
     listOf(authenticated, stored, advertised)
         .firstOrNull { it != DeviceConnectDeviceType.UNKNOWN } ?: DeviceConnectDeviceType.UNKNOWN
 
+fun localDeviceDisplayName(): String = Settings.shared.deviceConnectDeviceName.ifBlank(::getDefaultDeviceName)
+
 fun buildLocalDeviceInfo(deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN): DeviceInfoPayload {
     val id =
         Settings.shared.deviceConnectDeviceId.ifBlank {
@@ -47,10 +50,9 @@ fun buildLocalDeviceInfo(deviceType: DeviceConnectDeviceType = DeviceConnectDevi
             Settings.shared.deviceConnectDeviceId = generated
             generated
         }
-    val name = Settings.shared.deviceConnectDeviceName.ifBlank(::getDefaultDeviceName)
     return DeviceInfoPayload(
         deviceId = id,
-        deviceName = name,
+        deviceName = localDeviceDisplayName(),
         model = getDeviceModelString(),
         deviceType = deviceType.wireName,
     )

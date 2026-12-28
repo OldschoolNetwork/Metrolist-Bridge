@@ -27,12 +27,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_library
@@ -121,6 +119,8 @@ fun MetrolistNavigationScaffold(
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
     contentFocusRequester: FocusRequester = FocusRequester.Default,
+    showTvSignIn: Boolean = false,
+    onTvOpenPlayer: (() -> Unit)? = null,
     onScrollToTop: (Screen) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -135,7 +135,6 @@ fun MetrolistNavigationScaffold(
         } else {
             visibleNavigationItems()
         }
-    val layoutDirection = LocalLayoutDirection.current
     val selectedScreen =
         (navigationState.currentRoute.takeIf { it in screens } ?: navigationState.topLevelRoute)
             .takeIf { it in screens } ?: screens.first()
@@ -155,7 +154,6 @@ fun MetrolistNavigationScaffold(
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)
     val usesNavigationRail = !navigationSuiteType.isNavigationBar
-    val itemFocusRequesters = remember(screens) { screens.map { FocusRequester() } }
 
     fun searchLongPressModifier(screen: Screen): Modifier =
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
@@ -186,22 +184,42 @@ fun MetrolistNavigationScaffold(
             Modifier
         }
 
+    fun selectScreen(screen: Screen) {
+        if (screen == Screen.Search && suppressSearchClick) {
+            suppressSearchClick = false
+            return
+        }
+        hapticManager.perform(HapticEvent.PRESS)
+        val shouldScrollToTop =
+            navigationState.topLevelRoute == screen &&
+                (screen == Screen.Home || screen == Screen.Library)
+        navigator.navigate(screen)
+        if (shouldScrollToTop) onScrollToTop(screen)
+    }
+
+    if (isTv) {
+        TvNavigationScaffold(
+            modifier = modifier.background(containerColor),
+            visible = navigationVisible,
+            items = items,
+            selectedScreen = selectedScreen,
+            selectedItemFocusRequester = selectedItemFocusRequester,
+            contentFocusRequester = contentFocusRequester,
+            bottomExitFocusRequester = bottomExitFocusRequester,
+            showSignIn = showTvSignIn,
+            onOpenPlayer = onTvOpenPlayer,
+            searchModifier = searchLongPressModifier(Screen.Search),
+            onSelect = ::selectScreen,
+            content = content,
+        )
+        return
+    }
+
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
         items = items,
         selectedKey = selectedScreen,
-        onSelect = { screen ->
-            if (screen == Screen.Search && suppressSearchClick) {
-                suppressSearchClick = false
-            } else {
-                hapticManager.perform(HapticEvent.PRESS)
-                val shouldScrollToTop =
-                    navigationState.topLevelRoute == screen &&
-                        (screen == Screen.Home || screen == Screen.Library)
-                navigator.navigate(screen)
-                if (shouldScrollToTop) onScrollToTop(screen)
-            }
-        },
+        onSelect = ::selectScreen,
         modifier = modifier.background(containerColor),
         navigationVisible = navigationVisible,
         floatingNavigation = useFloatingNavigation,
@@ -226,14 +244,7 @@ fun MetrolistNavigationScaffold(
                     scale = 1.04f,
                     bringIntoView = false,
                 ).then(
-                    if (usesNavigationRail && isTv) {
-                        Modifier.focusRequester(itemFocusRequesters[index]).focusProperties {
-                            up = itemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
-                            down = itemFocusRequesters.getOrNull(index + 1) ?: bottomExitFocusRequester
-                            left = if (layoutDirection == LayoutDirection.Ltr) FocusRequester.Cancel else contentFocusRequester
-                            right = if (layoutDirection == LayoutDirection.Ltr) contentFocusRequester else FocusRequester.Cancel
-                        }
-                    } else if (usesNavigationRail && index == screens.lastIndex) {
+                    if (usesNavigationRail && index == screens.lastIndex) {
                         Modifier.focusProperties { down = bottomExitFocusRequester }
                     } else {
                         Modifier

@@ -252,6 +252,12 @@ val arm64WebViewJar =
         null
     }
 
+// Reuse the platform-independent share-link parser without pulling Android or its UI into desktop.
+val syncSubscriptionParser = tasks.register<Sync>("syncSubscriptionParser") {
+    from(rootProject.file("androidApp/src/main/kotlin/music/bridge/tunnel/SubscriptionsProfiles.kt"))
+    into(layout.buildDirectory.dir("generated/subscriptionParser"))
+}
+
 kotlin {
     jvmToolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
@@ -280,11 +286,13 @@ kotlin {
         }
 
         getByName("jvmMain") {
+            kotlin.srcDir(syncSubscriptionParser)
             dependencies {
                 implementation(project(":shared")) {
                     exclude(group = "org.xerial", module = "sqlite-jdbc")
                 }
                 implementation(libs.compose.desktop)
+                implementation("de.sciss:jump3r:1.0.5")
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
@@ -413,7 +421,7 @@ val syncExternalResources =
         into(nativeResourcesDir)
 
         from(project.file("src/desktopMain/resources")) {
-            include("windows/*.dll", "windows/*.exe", "linux/*.so", "linux/bgutil*", "macos/*.dylib", "macos/bgutil*")
+            include("windows/*.dll", "windows/*.exe", "windows/*-Xray.txt", "linux/*.so", "linux/bgutil*", "macos/*.dylib", "macos/bgutil*")
         }
 
         if (platform == "win") {

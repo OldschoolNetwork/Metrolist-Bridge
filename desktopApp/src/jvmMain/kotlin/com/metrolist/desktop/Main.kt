@@ -141,6 +141,7 @@ import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopNativeCrashRecovery
 import com.metrolist.desktop.utils.DesktopSingleInstance
+import com.metrolist.desktop.utils.DesktopBridgeProxy
 import com.metrolist.desktop.utils.DesktopStartup
 import com.metrolist.desktop.utils.DesktopUrlHandler
 import com.metrolist.desktop.utils.MatugenColors
@@ -896,7 +897,10 @@ fun main(args: Array<String>) {
     // Xlib must enter thread-safe mode before AWT can initialize it on Linux/X11.
     if (OsUtil.isLinux && !WaylandScale.shouldUseNativeWayland()) initializeLinuxX11Threading()
     // The JDK reads this once when its default proxy selector initializes.
-    if (OsUtil.isWindows) System.getProperties().putIfAbsent("java.net.useSystemProxies", "true")
+    if (OsUtil.isWindows) {
+        System.getProperties().putIfAbsent("java.net.useSystemProxies", "true")
+        DesktopBridgeProxy.install()
+    }
     runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
     startup.trace("main")
     val recoveryIndex = args.indexOf(DesktopCrashRecovery.ARGUMENT)
@@ -1030,6 +1034,7 @@ private fun runDesktopApp(args: Array<String>) {
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
     val settings = Settings.shared
+    if (OsUtil.isWindows) DesktopBridgeProxy.load(settings.desktopBridgeProxy)
     desktopRenderApiOverride(
         choice = settings.desktopRenderBackend,
         osName = OsUtil.name,

@@ -54,10 +54,10 @@ import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.saveImage
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
+import com.metrolist.shared.generated.resources.lyrics_menu
 import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.lyrics_share_filename
 import com.metrolist.shared.generated.resources.lyrics_share_save_image
@@ -74,6 +74,7 @@ import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -86,7 +87,6 @@ fun FullscreenContentLayout(
     availableHeight: Dp,
     isWide: Boolean,
     toggleWindowFullscreen: () -> Unit,
-    closeExpandedPlayer: () -> Unit,
 ) {
     val lyricsFraction by animateFloatAsState(
         targetValue = if (UiState.showLyricsDrawer) 1f else 0f,
@@ -135,7 +135,7 @@ fun FullscreenContentLayout(
                                 modifier =
                                     Modifier
                                         .fillMaxHeight()
-                                        .padding(top = 78.dp * scale, bottom = 62.dp * scale, start = 50.dp * scale, end = 50.dp * scale)
+                                        .padding(top = 8.dp, bottom = 36.dp * scale, start = 50.dp * scale, end = 50.dp * scale)
                                         .width(700.dp * scale),
                             ) {
                                 LyricsSection(textSizeMultiplier = 1.45f * scale.coerceAtLeast(0.8f))
@@ -151,31 +151,12 @@ fun FullscreenContentLayout(
                             .verticalScrollWithDrag(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Spacer(Modifier.height(24.dp))
-
-                    IconButton(
-                        onClick = closeExpandedPlayer,
-                        modifier =
-                            Modifier
-                                .align(Alignment.End)
-                                .padding(end = 24.dp)
-                                .size(48.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Close,
-                            contentDescription = stringResource(Res.string.close_fullscreen_player),
-                            tint = Color.White.copy(alpha = 0.8f),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(8.dp))
 
                     PlayerCoreContent(
                         currentTrack = currentTrack,
                         isPlaying = isPlaying,
-                        availableHeight = (availableHeight - 144.dp).coerceAtLeast(0.dp),
+                        availableHeight = (availableHeight - 64.dp).coerceAtLeast(0.dp),
                         scale = scale,
                         toggleWindowFullscreen = toggleWindowFullscreen,
                     )
@@ -229,6 +210,26 @@ private fun LyricsSection(textSizeMultiplier: Float = 1.2f) {
         label = "LyricsSectionTextColor",
     )
     Column(modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.align(Alignment.End)) {
+            var showLyricsMenu by remember { mutableStateOf(false) }
+            IconButton(
+                onClick = { showLyricsMenu = true },
+                modifier = Modifier.size(36.dp).navigationPopupSource(),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(
+                    MetrolistIcons.Outlined.Translate,
+                    contentDescription = stringResource(Res.string.lyrics_menu),
+                    tint = lyricsTextColor,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            LyricsActionsMenuCard(
+                expanded = showLyricsMenu,
+                colorScheme = colorScheme,
+                onDismiss = { showLyricsMenu = false },
+            )
+        }
         Box(modifier = Modifier.weight(1f)) {
             DesktopLyricsContent(
                 textColor = lyricsTextColor,

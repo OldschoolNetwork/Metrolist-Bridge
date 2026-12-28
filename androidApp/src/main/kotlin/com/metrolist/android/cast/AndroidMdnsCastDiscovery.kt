@@ -202,6 +202,7 @@ class AndroidMdnsCastDiscovery(
                             CastDevice(
                                 id = deviceId(protocol, serviceInfo.serviceName),
                                 name = friendlyName,
+                                model = serviceInfo.attributes["md"]?.toString(Charsets.UTF_8),
                                 protocol = protocol,
                                 host = requireNotNull(serviceInfo.host.hostAddress),
                                 port = serviceInfo.port,

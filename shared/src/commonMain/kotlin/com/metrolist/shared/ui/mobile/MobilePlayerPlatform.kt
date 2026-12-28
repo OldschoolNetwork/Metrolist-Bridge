@@ -328,6 +328,7 @@ internal class MobilePlayerPlatform(
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
         onShowLyricsOffset: () -> Unit,
+        castAction: PlayerMenuAction?,
     ) {
         val uiState by viewModel.uiState.collectAsState()
         val current = uiState.currentSong ?: return onDismiss()
@@ -385,8 +386,9 @@ internal class MobilePlayerPlatform(
             },
             onSelectProvider = { result -> viewModel.selectLyricsProviderResult(current.id, result) },
             onShowLyricsOffset = onShowLyricsOffset,
+            castAction = castAction,
             onLyricsChanged = { viewModel.refreshEditedLyrics(current.id) },
-            onManualAiTranslationChange = viewModel::setManualLyricsTranslation,
+            onManualAiTranslationChange = { viewModel.setManualLyricsTranslation(it) },
         )
     }
 

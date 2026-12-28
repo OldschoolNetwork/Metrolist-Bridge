@@ -120,7 +120,7 @@ fun SongMenu(
         }
     }
 
-    val model =
+    val originalModel =
         songMediaMenuModel(
             song = song,
             deleteUploadAction = rememberDeleteUploadAction(song, database, onDismiss),
@@ -240,6 +240,7 @@ fun SongMenu(
         )
     }
     if (!showEditDialog) {
+        val model = originalModel.withBridgeDownloads(song, onDismiss, { listOf(song) })
         MediaMenuBottomSheet(
             model = model,
             expanded = !showDetails,

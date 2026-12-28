@@ -73,14 +73,21 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.DesktopWave
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.deviceconnect.DeviceConnectManager
+import com.metrolist.shared.deviceconnect.localDeviceDisplayName
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close_fullscreen_player
+import com.metrolist.shared.generated.resources.bridge_wave
+import com.metrolist.shared.generated.resources.desktop_playing_on
 import com.metrolist.shared.generated.resources.exit_expanded_mode
 import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.n_song
+import com.metrolist.shared.generated.resources.now_playing
 import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.recommended
@@ -105,9 +112,59 @@ import com.metrolist.shared.ui.player.PlayerGradientBackground
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.utils.ArtworkBlurStyle
 import com.metrolist.shared.utils.OsUtil
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+
+@Composable
+private fun PlaybackSourceHeader(color: Color, modifier: Modifier = Modifier) {
+    val manager = DesktopDeviceConnect.manager
+    val devices by manager.state.collectAsState()
+    val outputId by remember(manager) {
+        manager.remote.state.map { it.targetId }.distinctUntilChanged()
+    }.collectAsState(manager.remote.state.value.targetId)
+    val castName by remember {
+        PlayerState.castManager.state.map { state -> state.device?.name.takeIf { state.isConnected } }.distinctUntilChanged()
+    }.collectAsState(PlayerState.castManager.state.value.let { if (it.isConnected) it.device?.name else null })
+    val peerName = devices.peers.firstOrNull {
+        it.id == outputId && it.id != devices.localDeviceId && it.state == DeviceConnectManager.PeerState.CONNECTED
+    }?.name
+    val localName = remember(Settings.shared.deviceConnectDeviceName) { localDeviceDisplayName() }
+    val output = castName ?: peerName ?: localName
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(if (DesktopWave.active) Res.string.bridge_wave else Res.string.now_playing),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = color,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                if (castName != null) MetrolistIcons.Outlined.Cast else MetrolistIcons.Outlined.Devices,
+                contentDescription = null,
+                tint = color.copy(alpha = 0.8f),
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(Res.string.desktop_playing_on, output),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = color.copy(alpha = 0.8f),
+            )
+        }
+    }
+}
 
 @Composable
 fun FullscreenPlayerView(
@@ -260,66 +317,36 @@ fun FullscreenPlayerView(
                 val isWide = maxWidth >= 760.dp
 
                 val content = @Composable {
-                    FullscreenContentLayout(
-                        currentTrack = currentTrack,
-                        isPlaying = isPlaying,
-                        availableHeight = maxHeight,
-                        isWide = isWide,
-                        toggleWindowFullscreen = toggleFullscreen,
-                        closeExpandedPlayer = ::closeExpandedPlayer,
+                    val headerHeight = 64.dp
+                    val contentHeight = (maxHeight - headerHeight).coerceAtLeast(0.dp)
+                    PlaybackSourceHeader(
+                        color = iconTint.copy(alpha = 1f),
+                        modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 64.dp).height(headerHeight),
                     )
-                }
-
-                val closeButton = @Composable {
-                    if (isWide) {
-                        IconButton(
-                            onClick = ::closeExpandedPlayer,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(24.dp)
-                                    .size(48.dp),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Close,
-                                contentDescription = stringResource(Res.string.close_fullscreen_player),
-                                tint = iconTint,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                }
-
-                val backButton = @Composable {
-                    if (isWide) {
-                        IconButton(
-                            onClick = {
-                                PlayerState.toggleExpandedMode()
-                            },
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(24.dp)
-                                    .size(48.dp),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.exit_expanded_mode),
-                                tint = iconTint,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+                    Box(Modifier.fillMaxSize().padding(top = headerHeight)) {
+                        FullscreenContentLayout(
+                            currentTrack = currentTrack,
+                            isPlaying = isPlaying,
+                            availableHeight = contentHeight,
+                            isWide = isWide,
+                            toggleWindowFullscreen = toggleFullscreen,
+                        )
                     }
                 }
 
                 content()
-                if (!OsUtil.isWindows) {
-                    if (PlayerState.isFullscreen) {
-                        closeButton()
-                    } else {
-                        backButton()
+                if (!OsUtil.isWindows || PlayerState.isFullscreen) {
+                    IconButton(
+                        onClick = ::closeExpandedPlayer,
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.exit_expanded_mode),
+                            tint = iconTint,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
             }

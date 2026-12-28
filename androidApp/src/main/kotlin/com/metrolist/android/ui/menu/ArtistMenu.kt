@@ -63,7 +63,7 @@ fun ArtistMenu(
     }
     val pin = rememberSpeedDialToggle(artist)
     val isBlocked = BlockedContent.isArtistBlocked(artist.id)
-    val model =
+    val originalModel =
         artistMediaMenuModel(
             artist = details,
             onDismiss = onDismiss,
@@ -91,6 +91,7 @@ fun ArtistMenu(
             },
             onHideFromLibrary = onHideFromLibrary,
         )
+    val model = originalModel.withBridgeDownloads(artist, onDismiss, { emptyList() })
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
         MediaMenuSheetContent(model)
     }

@@ -12,6 +12,7 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -197,7 +198,23 @@ class AiModelCatalog(
             if (!response.status.isSuccess()) {
                 Result.failure(IllegalStateException("Model list failed (${response.status.value})"))
             } else {
-                val rootObject = Json.parseToJsonElement(text).jsonObject
+                var rootObject = Json.parseToJsonElement(text).jsonObject
+                if (preset.protocol == AiProtocol.GEMINI) {
+                    val seen = mutableSetOf<String>()
+                    val all = rootObject["models"].asObjects().toMutableList()
+                    while (seen.size < 20) {
+                        val token = rootObject.string("nextPageToken")?.takeIf { it.isNotBlank() && seen.add(it) } ?: break
+                        val page = httpClient.prepareGet(url) {
+                            timeout { requestTimeoutMillis = 20_000 }
+                            parameter("pageToken", token)
+                            header("x-goog-api-key", apiKey.trim())
+                        }.readTextLimited(MODEL_RESPONSE_LIMIT_BYTES)
+                        if (!page.status.isSuccess()) break
+                        rootObject = Json.parseToJsonElement(page.body ?: break).jsonObject
+                        all.addAll(rootObject["models"].asObjects())
+                    }
+                    rootObject = JsonObject(rootObject + ("models" to JsonArray(all)))
+                }
                 val entries = rootObject[if (preset.protocol == AiProtocol.GEMINI) "models" else "data"].asObjects()
                 val idKey = if (preset.protocol == AiProtocol.GEMINI) "name" else "id"
                 val ids = entries.mapNotNull { it.string(idKey)?.removePrefix("models/") }.toSet()
@@ -257,6 +274,10 @@ class AiModelCatalog(
                     outputUsdPerMTok = cost.output,
                 )
             }
+        if (preset.protocol == AiProtocol.GEMINI) {
+            return sorted.filterNot { Regex("embed|realtime|audio|tts|image|robotics|deprecated", RegexOption.IGNORE_CASE).containsMatchIn(it.id) }
+                .distinctBy { it.id }.sortedBy { it.id }
+        }
         return filterAndSort(sorted)
     }
 

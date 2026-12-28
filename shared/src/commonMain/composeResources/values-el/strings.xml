@@ -500,4 +500,13 @@
     <string name="settings_resume_prompt_summary">Ερώτηση πριν συνεχιστεί η αποθηκευμένη ουρά κατά την εκκίνηση της εφαρμογής</string>
     <string name="settings_player_layout_summary">Αλλαγή της διάταξης εξωφύλλων και χειριστηρίων αναπαραγωγής</string>
     <string name="settings_filter_q_summary">Το Q ελέγχει το εύρος ή τον συντονισμό του επιλεγμένου φίλτρου</string>
+    <string name="bridge_wave">Το κύμα μου</string>
+    <string name="bridge_mixing">Μίξη</string>
+    <string name="bridge_wave_summary">Αγαπημένα και νέες ανακαλύψεις</string>
+    <string name="bridge_wave_empty">Προσθέστε αγαπημένα ή ακούστε ξανά</string>
+    <string name="bridge_familiar">Γνωστά</string>
+    <string name="bridge_balance">Ισορροπία</string>
+    <string name="bridge_discover">Ανακάλυψη</string>
+    <string name="bridge_limit">Μέγιστη διάρκεια (min)</string>
+    <string name="bridge_all_albums">Λήψη όλων των άλμπουμ</string>
 </resources>

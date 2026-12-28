@@ -759,47 +759,23 @@ private fun FullscreenVideoControls(
                             if (isWideControls) {
                                 Spacer(Modifier.width(16.dp))
                                 val isLiked = SongLikeState.isLikedAsState(track.id)
-                                Box {
-                                    PlayerLikeShareButtons(
-                                        isLiked = isLiked,
-                                        onLikeClick = {
-                                            onUserInteract()
-                                            PlayerState.toggleLike(track)
-                                        },
-                                        onShareClick = {
-                                            onUserInteract()
-                                            AppState.shareLink(ShareUrls.song(track.id), track.title)
-                                        },
-                                        onAltShareClick = { onCopied ->
-                                            onUserInteract()
-                                            AppState.shareLink(ShareUrls.song(track.id), track.title, onCopied)
-                                        },
-                                        onMoreClick = {
-                                            onUserInteract()
-                                            playerMenu.openAnchored()
-                                        },
-                                        isMoreActive = playerMenu.expanded,
-                                        groupHeight = 36.dp,
-                                        iconSize = 18.dp,
-                                    )
-
-                                    PlayerMenuPanel(
-                                        expanded = playerMenu.expanded,
-                                        offset = playerMenu.offset,
-                                        onDismiss = playerMenu::dismiss,
-                                        onShowAddToPlaylistDialog = {
-                                            PlayerState.currentTrack?.let { song ->
-                                                PlayerState.showAddToPlaylistSong = song
-                                            }
-                                            playerMenu.dismiss()
-                                        },
-                                        onShowDetailsDialog = {
-                                            playerMenu.dismiss()
-                                            onShowDetailsDialog()
-                                        },
-                                        onShowSleepTimerDialog = null,
-                                    )
-                                }
+                                PlayerLikeShareButtons(
+                                    isLiked = isLiked,
+                                    onLikeClick = {
+                                        onUserInteract()
+                                        PlayerState.toggleLike(track)
+                                    },
+                                    onShareClick = {
+                                        onUserInteract()
+                                        AppState.shareLink(ShareUrls.song(track.id), track.title)
+                                    },
+                                    onAltShareClick = { onCopied ->
+                                        onUserInteract()
+                                        AppState.shareLink(ShareUrls.song(track.id), track.title, onCopied)
+                                    },
+                                    groupHeight = 36.dp,
+                                    iconSize = 18.dp,
+                                )
                             }
                         }
                     }
@@ -873,7 +849,8 @@ private fun FullscreenVideoControls(
                                     },
                                     modifier = Modifier.widthIn(max = if (isWideControls) 280.dp else 200.dp),
                                     buttonHeight = 52.dp,
-                                    showLabels = isWideControls,
+                                    showLabels = isWideControls && Settings.shared.desktopPlayButtonLabel,
+                                    labelStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                                     useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                 )
                             }
@@ -894,6 +871,15 @@ private fun FullscreenVideoControls(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     DesktopPlayerConnectedButtonGroup(
+                        menuButton = { hidden ->
+                            PlayerOverflowButton(
+                                menu = playerMenu,
+                                hiddenControls = hidden,
+                                onShowDetailsDialog = onShowDetailsDialog,
+                                onShowSleepTimerDialog = null,
+                                onInteraction = onUserInteract,
+                            )
+                        },
                         onQueueClick = {
                             onUserInteract()
                             onQueueClick()

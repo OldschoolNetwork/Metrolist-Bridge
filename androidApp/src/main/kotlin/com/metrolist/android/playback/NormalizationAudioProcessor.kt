@@ -25,6 +25,24 @@ internal class NormalizationAudioProcessor(
     var normalizationGain: Float = 1f
         private set
 
+    @Volatile var transition = 1f
+    @Volatile var pcm16 = false
+    private var applied = 1f
+    val meter = MixMeter()
+    @Volatile private var fx: AutoMixFx? = null
+    @Volatile private var hz = 0
+    @Volatile private var channelCount = 0
+
+    fun mix(plan: DjPlan?, incoming: Boolean) {
+        val rate = hz
+        val channels = channelCount
+        fx = if (plan != null && pcm16 && rate in 8000..192000 && channels in 1..2)
+            AutoMixFx(rate, channels, incoming, plan) else null
+    }
+
+    val hasMix: Boolean
+        get() = pcm16 && fx?.let { it.rate == hz && it.channels == channelCount } == true
+
     private var streamResource: PlaybackResource? = null
 
     @Volatile private var streamGain = 1f
@@ -37,6 +55,8 @@ internal class NormalizationAudioProcessor(
 
     @Synchronized
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        meter.clear()
+        applied = transition
         // The next item's PCM can reach the sink before the playlist transition reaches the app.
         val nextStreamResource =
             streamMetadata.periodUid?.takeUnless { streamMetadata.timeline.isEmpty }?.let { uid ->
@@ -54,7 +74,10 @@ internal class NormalizationAudioProcessor(
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         // Bypass non-PCM16 output instead of failing sink configuration.
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
+        hz = inputAudioFormat.sampleRate
+        channelCount = inputAudioFormat.channelCount
+        pcm16 = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
+        if (!pcm16) return AudioProcessor.AudioFormat.NOT_SET
         return inputAudioFormat
     }
 
@@ -63,13 +86,29 @@ internal class NormalizationAudioProcessor(
         if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val gain = streamGain
-        if (gain == 1f) {
+        val target = transition
+        val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+        val rate = inputAudioFormat.sampleRate
+        val mix = fx?.takeIf { it.channels == channels && it.rate == rate }
+        if (rate > 0 && mix == null) meter.measure(inputBuffer, channels, rate)
+        if (mix == null && target == 1f && applied == 1f && gain == 1f) {
             output.put(inputBuffer)
         } else {
-            while (inputBuffer.hasRemaining()) {
-                val sample = inputBuffer.short
-                output.putShort(if (gain < 1f) (sample * gain).toInt().toShort() else normalizationBoostPcm16(sample, gain))
+            // Ramp at frame boundaries, independent of the UI refresh rate. Both stereo channels use the same gain.
+            val frames = inputBuffer.remaining() / (channels * 2)
+            val step = (target - applied) / frames.coerceAtLeast(1)
+            mix?.begin(target, frames)
+            repeat(frames) {
+                mix?.frame()
+                applied = (applied + step).coerceIn(0f, 1f)
+                repeat(channels) { channel ->
+                    val sample = inputBuffer.short
+                    val normalized = if (gain <= 1f) sample * gain else normalizationBoostPcm16(sample, gain).toFloat()
+                    output.putShort((mix?.sample(normalized, channel) ?: (normalized * applied)).toInt().coerceIn(-32768, 32767).toShort())
+                }
             }
+            applied = target
+            if (inputBuffer.hasRemaining()) output.put(inputBuffer)
         }
         output.flip()
     }

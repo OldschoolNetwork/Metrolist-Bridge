@@ -37,10 +37,15 @@
         android:name="android.permission.FOREGROUND_SERVICE"
         tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -63,6 +68,7 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <provider android:authorities="androidx.car.app.connection" />
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
@@ -77,11 +83,16 @@
     </queries>
 
     <!-- PiP is explicitly user-entered and replaces the player layout, so automatic entry and a persistent source rect do not apply. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
     <application
         tools:ignore="PictureInPictureIssue"
         android:name="com.metrolist.android.App"
         android:appCategory="audio"
-        android:banner="@mipmap/tv_banner"
+        android:banner="@drawable/tv_bridge_banner"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
@@ -96,6 +107,10 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
         <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
+        <provider android:name="music.bridge.Route" android:authorities="${applicationId}.bridge.bootstrap"
+            android:exported="false" android:initOrder="101" />
+        <provider android:name="music.bridge.Route$TokenRoute" android:authorities="${applicationId}.bridge.token"
+            android:process=":potoken" android:exported="false" android:initOrder="101" />
         <provider
             android:name="com.metrolist.android.playback.MediaArtworkProvider"
             android:authorities="${applicationId}.media-artwork"
@@ -115,6 +130,10 @@
             android:resource="@xml/automotive_app_desc" />
 
         <activity
+            android:name="music.bridge.tunnel.SubscriptionsActivity"
+            android:exported="false" />
+
+        <activity
             android:name="com.metrolist.android.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
@@ -122,6 +141,12 @@
             android:supportsPictureInPicture="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="metrolist-bridge" android:host="pair" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -220,6 +245,16 @@
                 <data android:scheme="metrolist-auth" />
                 <data android:host="discord" />
                 <data android:pathPrefix="/callback" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/flac" />
             </intent-filter>
 
             <intent-filter>
@@ -603,6 +638,33 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
 
+        <activity android:name="com.metrolist.android.ui.BridgeScannerActivity"
+            android:screenOrientation="portrait" android:exported="false" />
+        <service android:name="com.metrolist.android.deviceconnect.TvReceiverService"
+            android:foregroundServiceType="connectedDevice" android:exported="false" />
+        <receiver android:name="com.metrolist.android.deviceconnect.TvBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="music.bridge.tunnel.TunnelService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:stopWithTask="false">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="false" />
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintain a user-started loopback proxy or VPN until disconnected from the app or notification" />
+        </service>
+
         <service
             android:name="com.metrolist.shared.youtube.playback.PoTokenService"
             android:exported="false"
@@ -614,6 +676,7 @@
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
 
+        <service android:name=".ui.menu.CollectService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service
             android:name="com.metrolist.android.playback.DownloadService"
             android:exported="false"

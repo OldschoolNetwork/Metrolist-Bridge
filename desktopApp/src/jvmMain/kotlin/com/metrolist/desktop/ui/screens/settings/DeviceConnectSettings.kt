@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.settings.DeviceConnectSettingsHost
+import com.metrolist.shared.deviceconnect.BridgeLinkButton
 import kotlinx.coroutines.launch
 
 @Composable
@@ -21,6 +22,7 @@ internal fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
         if (Settings.shared.deviceConnectEnabled) manager.refreshPairingState()
     }
     return DeviceConnectSettingsHost(
+        bridgeProfile = { BridgeLinkButton() },
         state = manager.state,
         playbackState = manager.remote.state,
         onEnabledChange = { enabled ->

@@ -1,0 +1,29 @@
+Metrolist Bridge embeds the unmodified libv2ray.aar published by
+2dust/AndroidLibXrayLite, tag v26.12.22, for Android API 24 and up.
+
+Binary
+https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.22/libv2ray.aar
+SHA-256  6dd2e2a0d7a07713790b96109020667594db920153c5a0e924a7dbfa166330e0
+Release metadata and GitHub SHA-256
+https://api.github.com/repos/2dust/AndroidLibXrayLite/releases/tags/v26.12.22
+
+AndroidLibXrayLite (GNU Lesser General Public License, version 3)
+https://github.com/2dust/AndroidLibXrayLite/tree/v26.12.22
+https://github.com/2dust/AndroidLibXrayLite/archive/refs/tags/v26.12.22.zip
+See LICENSE-AndroidLibXrayLite.txt and LICENSE-GPL-3.0.txt.
+
+Xray-core (Mozilla Public License, version 2.0)
+github.com/xtls/xray-core v1.260327.1-0.20261222153708-cb0b20ee851d
+https://github.com/XTLS/Xray-core/tree/cb0b20ee851d
+https://codeload.github.com/XTLS/Xray-core/zip/cb0b20ee851d
+See LICENSE-Xray-core.txt.
+
+The wrapper's go.mod and go.sum identify its Go dependencies. Its
+gen_assets.sh references https://github.com/Loyalsoldier/v2ray-rules-dat
+and https://github.com/Loyalsoldier/geoip for the bundled data files.
+
+To replace the library, follow the tagged upstream README.md and
+.github/workflows/main.yml for the gomobile build. In the Metrolist Bridge
+sources replace androidApp/libs/libv2ray.aar with the rebuilt AAR, update
+the SHA-256 in androidApp/build.gradle.kts and rebuild the Android app
+as described in BUILD-BRIDGE.md.

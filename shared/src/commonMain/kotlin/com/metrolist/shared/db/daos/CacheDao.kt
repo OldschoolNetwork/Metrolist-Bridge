@@ -83,6 +83,8 @@ interface CacheDao {
 
     @Query(
         """DELETE FROM lyrics WHERE offsetMs = 0 AND isUserSelected = 0 AND isLegacyProtected = 0
+        AND NOT (translatedLyrics != '' AND EXISTS
+            (SELECT 1 FROM cached_audio c WHERE c.songId = lyrics.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0))
         AND userLyrics IS NULL AND userLyricsDraft IS NULL AND stashedUserLyrics IS NULL AND stashedUserLyricsDraft IS NULL""",
     )
     suspend fun deleteFetchedLyricsRows(): Int
@@ -93,6 +95,8 @@ interface CacheDao {
         translationMode = '', translationSourceHash = '', translationConfigKey = '', translationNotNeeded = 0,
         missLookupKey = NULL, missExpiresAt = NULL
         WHERE offsetMs != 0 AND isUserSelected = 0 AND isLegacyProtected = 0
+        AND NOT (translatedLyrics != '' AND EXISTS
+            (SELECT 1 FROM cached_audio c WHERE c.songId = lyrics.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0))
         AND userLyrics IS NULL AND userLyricsDraft IS NULL AND stashedUserLyrics IS NULL AND stashedUserLyricsDraft IS NULL""",
     )
     suspend fun resetFetchedLyricsWithOffset(): Int

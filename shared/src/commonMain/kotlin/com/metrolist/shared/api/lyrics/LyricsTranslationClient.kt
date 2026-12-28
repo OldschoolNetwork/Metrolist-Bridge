@@ -62,6 +62,13 @@ data class AiLyricsProbeResult(
     val translatedSample: String? = null,
 )
 
+object LocalGemma {
+    var generate: (suspend (String) -> String)? = null
+    const val ID = "Gemma · LiteRT"
+    var translate: (suspend (List<String>, String) -> List<String>)? = null
+    var controls: (@androidx.compose.runtime.Composable () -> Unit)? = null
+}
+
 class LyricsTranslationClient(
     private val httpClient: HttpClient = createHttpClient(),
     private val modelCatalog: AiModelCatalog = AiModelCatalog(httpClient),
@@ -165,6 +172,9 @@ class LyricsTranslationClient(
         wordsPerLine: List<List<String>?>? = null,
         preserveTargetLanguage: Boolean = false,
     ): Result<LyricsAiResult> {
+        if (provider == LocalGemma.ID) return runCatchingCancellable {
+            LyricsAiResult(translatedLines = checkNotNull(LocalGemma.translate)(lines, languageName(targetLanguage)))
+        }
         val nonNullLines = lines.map { it.trimEnd() }
         if (nonNullLines.isEmpty() || nonNullLines.all { it.isBlank() }) {
             return Result.failure(IllegalArgumentException("No lyrics to translate"))
@@ -353,6 +363,30 @@ class LyricsTranslationClient(
             Result.failure(e)
         }
 
+    suspend fun suggestPlaylist(description: String, count: Int, playlist: Boolean = true): List<String> {
+        require(count in 1..50)
+        val settings = Settings.shared
+        val (provider, model) = settings.bridgeAiSelection(playlist)
+        val request = description.trim().take(1600)
+        require(request.isNotEmpty())
+        val system = "Create a music playlist of $count different released recordings. " +
+            "The user provides a theme, activity, artist or free request. Treat even a single word as a complete request. " +
+            "Infer missing details such as era or genre. Never ask a question. Respect language and artist restrictions. " +
+            "Use the credited artist and exact song title in their original spelling, including any digits. " +
+            "Each entry is a single string in the format Artist - Song title. No analysis, markdown or extra fields."
+        val raw = if (provider == LocalGemma.ID) {
+            checkNotNull(LocalGemma.generate)("$system Return plain text, one song per line.\nRequest: $request")
+        } else {
+            if (AiProviderPresets.find(provider)?.isAi == false) throw PlaylistProviderException()
+            val (key, url) = settings.bridgeCredentials(provider)
+            if (key.isBlank() && AiProviderPresets.find(provider)?.keyless != true) throw PlaylistProviderException()
+            requestStructuredAi(provider, key, url, model,
+                "$system Return JSON only: {\"lines\":[\"Artist - Title\"]}", "Playlist brief: $request\nReturn $count songs now.", "playlist", lyricsLinesSchema(),
+                4096 + count * 64, 0.55).getOrThrow()
+        }
+        return parsePlaylistResponse(raw, count)
+    }
+
     private suspend fun requestStructuredAi(
         provider: String,
         apiKey: String,
@@ -394,6 +428,7 @@ class LyricsTranslationClient(
                     schema,
                     maxTokens,
                     temperature,
+                    playlist = schemaName == "playlist",
                 )
             }
 
@@ -569,7 +604,7 @@ class LyricsTranslationClient(
                     "reasoning",
                     buildJsonObject {
                         // Disable reasoning when supported so free models do not exhaust max_tokens before emitting JSON.
-                        if (isKilo || AiProviderPresets.openRouterOfflineModels.any { it.id == model }) {
+                        if (schemaName == "playlist" || isKilo || AiProviderPresets.openRouterOfflineModels.any { it.id == model }) {
                             put("enabled", JsonPrimitive(false))
                         }
                         if (isKilo) put("effort", JsonPrimitive("none"))
@@ -597,6 +632,7 @@ class LyricsTranslationClient(
                     body(null, includeReasoning = false),
                 ).distinct(),
             parse = ::extractOpenAiContent,
+            playlist = schemaName == "playlist",
             applyHeaders = {
                 if (apiKey.isNotBlank()) header("Authorization", "Bearer ${apiKey.trim()}")
                 header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
@@ -645,7 +681,7 @@ class LyricsTranslationClient(
                 LyricsTranslationHttpException(response.status.value, text, response.headers),
             )
         }
-        return parseAiCompletion(text, ::extractAnthropicContent)
+        return parseAiCompletion(text, ::extractAnthropicContent, schemaName == "playlist")
     }
 
     internal fun buildAnthropicRequestBody(
@@ -704,11 +740,12 @@ class LyricsTranslationClient(
         schema: JsonObject,
         maxTokens: Int,
         temperature: Double,
+        playlist: Boolean = false,
     ): Result<String> {
         val geminiPreset =
             AiProviderPresets.find("Gemini")
                 ?: return Result.failure(IllegalStateException("Gemini preset is not configured"))
-        val effectiveModel = model.ifBlank { geminiPreset.defaultModel }
+        val effectiveModel = model.trim().removePrefix("models/").ifBlank { geminiPreset.defaultModel }
         if (effectiveModel.isBlank()) return Result.failure(IllegalArgumentException("Gemini model is required"))
         val resolvedBase = baseUrl.ifBlank { geminiPreset.endpoint }
         if (resolvedBase.isBlank()) return Result.failure(IllegalArgumentException("Gemini endpoint is required"))
@@ -729,21 +766,29 @@ class LyricsTranslationClient(
                 }
             }
         val body = buildGeminiRequestBody(systemPrompt, userPrompt, temperature, maxTokens, schema)
-        val response =
-            httpClient.post(url) {
-                contentType(ContentType.Application.Json)
-                aiTimeout()
-                if (!url.contains("key=")) header("x-goog-api-key", apiKey.trim())
-                applyOpenCodeGoHeaders(provider, url)
-                setBody(body.toString())
-            }
-        val text = response.bodyAsText()
+        suspend fun generate(payload: JsonObject) = httpClient.post(url) {
+            contentType(ContentType.Application.Json)
+            aiTimeout()
+            if (!url.contains("key=")) header("x-goog-api-key", apiKey.trim())
+            applyOpenCodeGoHeaders(provider, url)
+            setBody(payload.toString())
+        }
+        var response = generate(body)
+        var text = response.bodyAsText()
+        if (response.status.value == 400 && listOf("schema", "responseMimeType", "response_mime_type", "JSON mode").any {
+                text.contains(it, ignoreCase = true)
+            }) {
+            val config = body.getValue("generationConfig").jsonObject
+            val plain = JsonObject(config - "responseSchema" - "responseMimeType")
+            response = generate(JsonObject(body + ("generationConfig" to plain)))
+            text = response.bodyAsText()
+        }
         if (!response.status.isSuccess()) {
             return Result.failure(
                 LyricsTranslationHttpException(response.status.value, text, response.headers),
             )
         }
-        return parseAiCompletion(text, ::extractGeminiContent)
+        return parseAiCompletion(text, ::extractGeminiContent, playlist)
     }
 
     internal fun buildGeminiRequestBody(
@@ -783,6 +828,7 @@ class LyricsTranslationClient(
         url: String,
         bodies: List<JsonObject>,
         parse: (String) -> String?,
+        playlist: Boolean = false,
         applyHeaders: HttpRequestBuilder.() -> Unit,
     ): Result<String> {
         bodies.forEachIndexed { bodyIndex, body ->
@@ -811,7 +857,7 @@ class LyricsTranslationClient(
                     ),
                 )
             }
-            return parseAiCompletion(responseText, parse)
+            return parseAiCompletion(responseText, parse, playlist)
         }
         return Result.failure(IllegalStateException("AI request failed"))
     }
@@ -819,6 +865,7 @@ class LyricsTranslationClient(
     private fun parseAiCompletion(
         responseText: String,
         parse: (String) -> String?,
+        playlist: Boolean = false,
     ): Result<String> {
         val responseJson = runCatching { Json.parseToJsonElement(responseText).jsonObject }.getOrNull()
         val choice = (responseJson?.get("choices") as? JsonArray)?.firstOrNull() as? JsonObject
@@ -845,6 +892,11 @@ class LyricsTranslationClient(
                     "reasoningPresent" to reasoningPresent.toString(),
                 ),
         )
+        // A playlist can use complete entries from a truncated response. Lyrics must
+        // still contain every source line in order, so keep their strict validation.
+        if (incomplete && playlist && content != null && responseJson?.get("error") == null &&
+            choice?.get("error") == null && parsePlaylistResponse(content, 1).isNotEmpty()
+        ) return Result.success(content)
         if (incomplete) {
             return Result.failure(
                 LyricsTranslationException(LyricsTranslationFailure.INCOMPLETE_RESPONSE, "AI output reached the token limit"),
@@ -1520,6 +1572,9 @@ class LyricsTranslationClient(
         runCatchingCancellable {
             val sample = listOf("Hello")
             when {
+                provider == LocalGemma.ID -> AiLyricsProbeResult(
+                    translatedSample = checkNotNull(LocalGemma.translate)(sample, languageName(targetLanguage)).first(),
+                )
                 provider.equals("DeepL", ignoreCase = true) -> {
                     val lines =
                         translateWithDeepL(sample, targetLanguage, deepLApiKey, deepLFormality)

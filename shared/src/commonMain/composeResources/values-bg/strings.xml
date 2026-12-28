@@ -504,4 +504,13 @@
     <string name="settings_resume_prompt_summary">Питане преди продължаване на запазената опашка при стартиране на приложението</string>
     <string name="settings_player_layout_summary">Промяна на разположението на обложките и контролите за възпроизвеждане</string>
     <string name="settings_filter_q_summary">Q определя ширината или резонанса на избрания филтър</string>
+    <string name="bridge_wave">Моята вълна</string>
+    <string name="bridge_mixing">Смесване</string>
+    <string name="bridge_wave_summary">Любими и нови песни</string>
+    <string name="bridge_wave_empty">Харесайте песни или ги чуйте отново</string>
+    <string name="bridge_familiar">Познати</string>
+    <string name="bridge_balance">Баланс</string>
+    <string name="bridge_discover">Открий</string>
+    <string name="bridge_limit">Макс. дължина (min)</string>
+    <string name="bridge_all_albums">Изтегляне на всички албуми</string>
 </resources>

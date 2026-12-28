@@ -263,4 +263,13 @@
     <string name="lyrics_timing_word_synced">වචනය අනුව සමමුහුර්ත කළ ගී පද</string>
     <string name="song_cache_location_custom">අභිරුචි ෆෝල්ඩරය</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය</string>
+    <string name="bridge_wave">මගේ රැල්ල</string>
+    <string name="bridge_mixing">මිශ්‍ර කරමින්</string>
+    <string name="bridge_wave_summary">ප්‍රියතම සහ නව ගීත</string>
+    <string name="bridge_wave_empty">ගීතවලට කැමැත්ත දක්වන්න හෝ නැවත අසන්න</string>
+    <string name="bridge_familiar">හුරුපුරුදු</string>
+    <string name="bridge_balance">සමබර</string>
+    <string name="bridge_discover">සොයන්න</string>
+    <string name="bridge_limit">උපරිම කාලය (min)</string>
+    <string name="bridge_all_albums">සියලු ඇල්බම බාගන්න</string>
 </resources>

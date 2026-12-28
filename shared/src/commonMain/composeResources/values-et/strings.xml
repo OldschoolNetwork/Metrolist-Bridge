@@ -603,4 +603,13 @@
     <string name="bottom_sheet_pane_title">Alumine leht</string>
     <string name="credits_multiplatform_developer">Multiplatformi looja</string>
     <string name="credits_collaborators_section">Kaastöölised</string>
+    <string name="bridge_wave">Minu laine</string>
+    <string name="bridge_mixing">Miksimine</string>
+    <string name="bridge_wave_summary">Lemmikud ja avastused</string>
+    <string name="bridge_wave_empty">Lisa lugusid lemmikutesse või kuula uuesti</string>
+    <string name="bridge_familiar">Tuttav</string>
+    <string name="bridge_balance">Tasakaal</string>
+    <string name="bridge_discover">Avasta</string>
+    <string name="bridge_limit">Maks. kestus (min)</string>
+    <string name="bridge_all_albums">Laadi kõik albumid alla</string>
 </resources>

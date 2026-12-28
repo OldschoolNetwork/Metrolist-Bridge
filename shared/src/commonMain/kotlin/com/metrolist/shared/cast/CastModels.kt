@@ -17,6 +17,7 @@ data class CastDevice(
     val host: String,
     val port: Int,
     val endpoint: String? = null,
+    val model: String? = null,
 )
 
 enum class CastConnectionStatus {

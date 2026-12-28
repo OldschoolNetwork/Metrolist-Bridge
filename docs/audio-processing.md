@@ -16,6 +16,18 @@ Android's System equalizer opens the installed audio-effects panel for the curre
 
 A PCM preload on an offloaded session can move its effect chain away from the playing track. When offload is requested or the current AudioTrack is still offloaded, Android skips separate-player next-track preloads that would share that session. The queue prepares the next track when playback advances instead. An existing shared-session secondary player keeps the primary on PCM until that secondary player releases. Gapless playlist preloads and Xiaomi's separate-session preloads remain available.
 
+## Bridge AutoMix (Android)
+
+AutoMix prepares the outgoing tail and the incoming intro in parallel. Each window is capped at 60 seconds. An onset-based provisional plan can be replaced by the local Beat This! model until playback of the second deck starts. A bounded in-memory cache holds analysis features, without storing the audio. By default all analysis stays on device. Unsupported sources can still use the live level meter.
+
+The planner scores bar-aligned transitions using energy, bass and midrange changes, and estimates where to swap the bass. Dense passages can use shorter overlaps. For incompatible tempi and a strong incoming downbeat the planner can make a short cut. Playback starts with up to 1.6 seconds of muted lead-in, limited by the selected cue. During overlap the player checks relative media-clock drift and adjusts speed with pitch preserved. Clock drift measures ExoPlayer positions, not the acoustic output or beat-detection accuracy. The normal crossfade duration remains independent.
+
+### Optional audio advice
+
+The cloud switch is off by default. When enabled and configured, each eligible new pair may upload the end and the beginning as two 16 kHz mono WAV clips (up to one minute each). The selected service is Gemini or OpenRouter. Provider charges, retention and routing policies apply. The clips are built in RAM. Model responses supply candidate start, cue and duration, never playback commands or URLs. Bounds are checked before scoring against the measured beat grid. The app retains the local plan on errors or timeouts. Changing the provider or turning off analysis cancels a pending request but cannot recall data already sent.
+
+Wave seeds, the separate playlist, AutoMix and translation have independent model choices. The two text features follow translation settings until an explicit model or provider is selected. The existing API key store is indexed by provider. Cloud audio sends no YouTube cookies, song IDs or playback URLs.
+
 ## Tempo and pitch
 
 Keep speed and pitch independent. Android uses the software path when pitch requires it. Desktop uses `AudioTempoProcessor`; iOS uses AVPlayer's spectral algorithm for speed and a tap-owned NewTimePitch unit for independent pitch.

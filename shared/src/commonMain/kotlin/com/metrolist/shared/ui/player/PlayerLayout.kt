@@ -7,6 +7,14 @@
 
 package com.metrolist.shared.ui.player
 
+import com.metrolist.shared.generated.resources.shuffle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -248,6 +256,126 @@ internal fun TabletPlayerContent(
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
+    if (isTv && !showVideoSurface && !isListenTogetherGuest) {
+        var expanded by remember { mutableStateOf(false) }
+        val lyrics = uiState.isLyricsVisible
+        val ink = textBackgroundColor
+        val receiver = platform.remotePlaybackName()
+        val source = uiState.queueTitle?.removePrefix("♫ ")?.replace("\\n", "  ·  ")
+        val active = LocalPlayerContentActive.current
+        val overflow = remember { FocusRequester() }
+        val control = playPauseFocusRequester ?: remember { FocusRequester() }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(receiver?.takeIf { it.isNotBlank() } ?: source?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.now_playing),
+                    Modifier.weight(1f), color = ink.copy(alpha = .78f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                TvDeckButton(MetrolistIcons.Default.Close, stringResource(Res.string.close), ink, onClick = onClose)
+            }
+            Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.fillMaxHeight().weight(if (lyrics) .39f else 1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val edge = minOf(maxWidth * .91f, maxHeight - 8.dp).coerceAtLeast(1.dp)
+                        val cover = Modifier.size(edge).clip(RoundedCornerShape(16.dp))
+                        currentSong?.displayThumbnail?.let { url ->
+                            CrossfadeArtwork(
+                                animate = active, currentUrl = url, nextUrl = crossfadeNextArtworkUrl,
+                                progress = artworkCrossfadeProgress, contentDescription = stringResource(Res.string.album_art),
+                                modifier = cover, contentScale = ContentScale.Crop,
+                            )
+                            artworkOverlay(cover)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Text(currentSong?.title ?: stringResource(Res.string.unknown),
+                            Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TvDeckButton(if (isLiked) MetrolistIcons.Rounded.Favorite else MetrolistIcons.Rounded.FavoriteBorder,
+                            stringResource(if (isLiked) Res.string.unlike else Res.string.action_like), ink,
+                            selected = isLiked, onClick = onToggleLike)
+                    }
+                    PlayerArtistLine(
+                        artists = currentSong?.artists, onNavigateToArtist = onNavigateToArtist, iterations = 0,
+                        style = MaterialTheme.typography.titleMedium, color = ink.copy(alpha = .72f),
+                        centered = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (lyrics) {
+                    Column(Modifier.weight(.61f).fillMaxHeight().padding(start = 32.dp)) {
+                        val density = LocalDensity.current
+                        CompositionLocalProvider(
+                            LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtLeast(1.18f)),
+                        ) {
+                            LyricsViewWithPosition(
+                                viewModel = viewModel, lyrics = uiState.lyrics, songwriters = uiState.lyricsSongwriters,
+                                agents = uiState.lyricsAgents, provider = uiState.lyricsProvider,
+                                timingOffsetMs = uiState.lyricsOffsetMs, onSeek = viewModel::seekToPosition,
+                                isLoading = uiState.isLyricsLoading, textColor = ink, isCasting = castState.isConnected,
+                                isBuffering = castState.isBuffering, modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (showLyricsOffsetEditor) {
+                            LyricsOffsetEditor(offsetMs = uiState.lyricsOffsetMs,
+                                onOffsetChange = onLyricsOffsetChange, onDone = onDoneLyricsOffset, contentColor = ink)
+                        }
+                    }
+                }
+            }
+            PlayerProgressSlider(
+                viewModel = viewModel, duration = duration, isPlaying = isPlaying, textBackgroundColor = ink,
+                canSeek = true, isCasting = castState.isConnected, songId = currentSong?.id, progressColor = ink,
+                timerTextStyle = MaterialTheme.typography.labelLarge, isLive = uiState.isLive,
+            )
+            Row(
+                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TvDeckButton(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), ink, selected = lyrics) {
+                    onIsLyricsVisibleChange(!lyrics)
+                }
+                TvDeckButton(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), ink,
+                    selected = castState.isConnected || !receiver.isNullOrBlank(), onClick = onOpenCast)
+                Spacer(Modifier.weight(1f))
+                TvDeckButton(MetrolistIcons.Rounded.Shuffle, stringResource(Res.string.shuffle), ink, selected = isShuffleOn) {
+                    viewModel.toggleShuffle()
+                }
+                TvDeckButton(MetrolistIcons.Rounded.SkipPrevious, stringResource(Res.string.previous), ink) { viewModel.previous() }
+                TvDeckButton(if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                    stringResource(if (isPlaying) Res.string.pause else Res.string.play), ink,
+                    modifier = Modifier.focusRequester(control), main = true) { viewModel.togglePlayPause() }
+                TvDeckButton(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), ink) { viewModel.next() }
+                TvDeckButton(if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                    stringResource(Res.string.repeat), ink, selected = repeatMode != 0) { viewModel.toggleRepeat() }
+                Spacer(Modifier.weight(1f))
+                TvDeckButton(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.queue), ink, onClick = onOpenQueue)
+                Box {
+                    TvDeckButton(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options), ink,
+                        modifier = Modifier.focusRequester(overflow)) { expanded = true }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = expanded, onDismissRequest = { expanded = false },
+                        modifier = Modifier.widthIn(min = 216.dp),
+                    ) {
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.sleep_timer)) },
+                            onClick = { expanded = false; onShowSleepTimer() })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.more_lyrics_options)) },
+                            onClick = { expanded = false; onShowLyricsMenu() })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.share)) },
+                            onClick = { expanded = false; onShareSong() })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.more_options)) },
+                            onClick = { expanded = false; onShowPlayerMenu() })
+                    }
+                }
+            }
+        }
+        return
+    }
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
 
     BoxWithConstraints(
@@ -953,11 +1081,12 @@ internal fun LandscapePlayerContent(
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
         // Phones keep cast and the audio/video switch in the player menu; only TV has room for the switch on top.
+        val waveTitle = uiState.queueTitle?.takeIf { it.startsWith("♫ ") }
         val showTopVideoSwitch = showVideoButton && isTv
         // Only the TV audio/video switcher and the classic header sit above the controls.
         val controlsTopPadding =
-            if (showTopVideoSwitch || playerType == PlayerType.CLASSIC) {
-                topButtonSize + if (compactHeight) 4.dp else 16.dp
+            if (showTopVideoSwitch || playerType == PlayerType.CLASSIC || waveTitle != null) {
+                topButtonSize + (if (compactHeight) 4.dp else 16.dp) + (if (showTopVideoSwitch && waveTitle != null) 48.dp else 0.dp)
             } else {
                 0.dp
             }
@@ -1120,7 +1249,11 @@ internal fun LandscapePlayerContent(
             )
         }
 
-        if (!showTopVideoSwitch && isClassic) {
+        if (waveTitle != null) {
+            WavePlayerHeading(waveTitle, controlsColor, Modifier.align(Alignment.TopEnd)
+                .padding(top = verticalPadding + (if (showTopVideoSwitch) 48.dp else 0.dp), end = LandscapeRightPaneEndGap)
+                .width(rightPaneWidth).padding(horizontal = topButtonSize + 8.dp).zIndex(1f))
+        } else if (!showTopVideoSwitch && isClassic) {
             Box(
                 modifier =
                     Modifier
@@ -1135,12 +1268,13 @@ internal fun LandscapePlayerContent(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = stringResource(Res.string.now_playing),
+                        text = uiState.queueTitle?.takeIf { it.startsWith("♫ ") }?.removePrefix("♫ ")?.substringBefore('\n')
+                            ?: stringResource(Res.string.now_playing),
                         style = MaterialTheme.typography.titleMedium,
                         color = controlsColor,
                         maxLines = 1,
                     )
-                    uiState.queueTitle?.takeIf { it.isNotBlank() }?.let { playingFrom ->
+                    uiState.queueTitle?.let { if (it.startsWith("♫ ")) it.substringAfter('\n', "") else it }?.takeIf { it.isNotBlank() }?.let { playingFrom ->
                         Text(
                             text = playingFrom,
                             style = MaterialTheme.typography.titleMedium,
@@ -1898,8 +2032,8 @@ internal fun LyricsViewWithPosition(
         providerUrl = lyricsProviderUrl(provider, uiState.lyricsMeta?.sourceId, uiState.lyricsMeta?.lyricSource),
         lyricsMeta = uiState.lyricsMeta,
         lyricsCuratorUrl = lyricsCuratorUrl(provider, uiState.lyricsMeta?.lyricsCuratorId, uiState.lyricsMeta?.lyricSource),
-        currentPositionFlow = viewModel.currentPosition,
-        positionReader = viewModel::currentPositionMs,
+        currentPositionFlow = StageStatus.display(viewModel.currentPosition),
+        positionReader = if (StageStatus.active.value) { { StageStatus.phonePosition.value } } else viewModel::currentPositionMs,
         playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
         timingOffsetMs = timingOffsetMs,
         lyricsRetimed = uiState.mvLyricsRetimed,
@@ -1938,8 +2072,8 @@ internal fun ActiveLyricsLine(
     val lyricsPositionState =
         rememberCaptionLyricsPositionState(
             lyrics = lyrics,
-            currentPositionFlow = viewModel.currentPosition,
-            positionReader = viewModel::currentPositionMs,
+            currentPositionFlow = StageStatus.display(viewModel.currentPosition),
+            positionReader = if (StageStatus.active.value) { { StageStatus.phonePosition.value } } else viewModel::currentPositionMs,
             playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
             isPlaying = isPlaying,
             enabled = LocalPlayerPositionActive.current,
@@ -2151,3 +2285,37 @@ internal fun vintagePlayerControlsText() =
         pause = stringResource(Res.string.pause),
         next = stringResource(Res.string.next),
     )
+
+@Composable
+private fun TvDeckButton(
+    icon: ImageVector,
+    label: String,
+    ink: Color,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    main: Boolean = false,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    val accent = MaterialTheme.colorScheme.primaryContainer
+    val fill = when {
+        focused -> Color.White
+        selected || main -> accent
+        else -> ink.copy(alpha = .09f)
+    }
+    val tint = when {
+        focused -> Color.Black
+        selected || main -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> ink
+    }
+    Box(
+        modifier.size(if (main) 58.dp else 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .border(2.dp, if (focused) Color.White else Color.Transparent, shape)
+            .padding(4.dp).clip(shape).background(fill).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(if (main) 32.dp else 22.dp), tint = tint)
+    }
+}

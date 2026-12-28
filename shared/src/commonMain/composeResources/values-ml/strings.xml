@@ -425,4 +425,13 @@
     <string name="lastfm_service_error">Last.fm-ൽ സൈൻ ഇൻ ചെയ്യാൻ കഴിയുന്നില്ല. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="song_cache_location_custom">ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework വഴി തിരഞ്ഞെടുത്ത ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
+    <string name="bridge_wave">എന്റെ തരംഗം</string>
+    <string name="bridge_mixing">മിക്സിങ്</string>
+    <string name="bridge_wave_summary">ഇഷ്ടങ്ങളും പുതിയ ഗാനങ്ങളും</string>
+    <string name="bridge_wave_empty">ലൈക്ക് ചെയ്യുക അല്ലെങ്കിൽ വീണ്ടും കേൾക്കുക</string>
+    <string name="bridge_familiar">പരിചിതം</string>
+    <string name="bridge_balance">സമതുലിതം</string>
+    <string name="bridge_discover">കണ്ടെത്തുക</string>
+    <string name="bridge_limit">പരമാവധി സമയം (min)</string>
+    <string name="bridge_all_albums">എല്ലാ ആൽബങ്ങളും ഡൗൺലോഡ് ചെയ്യുക</string>
 </resources>

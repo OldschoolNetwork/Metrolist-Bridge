@@ -11,10 +11,30 @@ package com.metrolist.android.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,17 +43,62 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.StageCast
+import com.metrolist.shared.ui.player.StageStatus
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.shared.cast.CastConnectionStatus
+import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastState
+import com.metrolist.shared.cast.castVolumePercent
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.available_devices
+import com.metrolist.shared.generated.resources.bridge_stage
+import com.metrolist.shared.generated.resources.bridge_stage_help
+import com.metrolist.shared.generated.resources.bridge_stage_stop
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.cast_connection_failed
+import com.metrolist.shared.generated.resources.cast_no_media
+import com.metrolist.shared.generated.resources.cast_playback_failed
+import com.metrolist.shared.generated.resources.cast_unsupported_stream
+import com.metrolist.shared.generated.resources.cd_playback_position
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.disconnect_cast
+import com.metrolist.shared.generated.resources.google_cast
+import com.metrolist.shared.generated.resources.listen_together_connected
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.pause
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.generated.resources.repeat_mode_all
+import com.metrolist.shared.generated.resources.repeat_mode_off
+import com.metrolist.shared.generated.resources.repeat_mode_one
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.scrobble_connecting
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.DeviceConnectSettingsHost
+import com.metrolist.shared.deviceconnect.BridgeLinkButton
+import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,11 +147,60 @@ fun PlayerDeviceConnectSheet(
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             ),
     ) {
+        LaunchedEffect(state.enabled) {
+            if (state.enabled) {
+                manager.rescan()
+                while (true) {
+                    kotlinx.coroutines.delay(8000L)
+                    if (manager.state.value.peers.isEmpty()) manager.rescan()
+                }
+            }
+        }
+        val target = state.peers.firstOrNull { it.id == playbackState.targetId }
+        if (target != null && playerConnection != null) {
+            Text(target.name.removePrefix("♫ "), color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium)
+            val volume by playerConnection.volume.collectAsState()
+            var slider by remember(target.id) { mutableStateOf<Float?>(null) }
+            val label = stringResource(Res.string.volume)
+            Slider(
+                value = slider ?: volume.coerceIn(0f, 1f),
+                onValueChange = { slider = it },
+                onValueChangeFinished = { slider?.let { playerConnection.setVolume(it) }; slider = null },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { contentDescription = label },
+            )
+        }
+        val stage by StageCast.state.collectAsState()
+        val tvActive = stage.status != CastConnectionStatus.DISCONNECTED
+        val active = if (tvActive) stage else castState
+        var showDevices by remember(active.device?.id) { mutableStateOf(false) }
+        if (active.status != CastConnectionStatus.DISCONNECTED && !showDevices) {
+            CastRemote(
+                state = active,
+                stage = tvActive,
+                connection = playerConnection,
+                onClose = onDismissRequest,
+                onStop = { if (tvActive) StageCast.stop() else playerConnection?.disconnectCast() },
+                onDevices = { showDevices = true },
+            )
+            return@AdaptiveModalBottomSheet
+        }
+        if (Settings.shared.castEnabled && castState.status == CastConnectionStatus.DISCONNECTED) {
+            CastModePicker(
+                failure = stage.error,
+                retry = stage.device?.let { target ->
+                    { playerConnection?.castTo(target) ?: Unit }
+                },
+            )
+        }
         ConnectedDevicesContent(
-            modifier = Modifier.fillMaxHeight(),
+            modifier = Modifier.weight(1f),
             devices = castDevices,
             castState = castState,
-            onDeviceClick = { playerConnection?.castTo(it) },
+            onDeviceClick = {
+                showDevices = false
+                playerConnection?.castTo(it)
+            },
             onDisconnectCast = { playerConnection?.disconnectCast() },
             deviceState = state,
             syncState = playbackState,
@@ -106,6 +220,215 @@ fun PlayerDeviceConnectSheet(
 }
 
 @Composable
+private fun CastModePicker(failure: CastError?, retry: (() -> Unit)?) {
+    var tv by Settings.shared::bridgeCastVideo
+    val modeHeight = minOf(198.dp, LocalConfiguration.current.screenHeightDp.dp * .40f)
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().heightIn(max = modeHeight).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (stage in listOf(true, false)) {
+                FilterChip(
+                    selected = tv == stage,
+                    onClick = { tv = stage },
+                    leadingIcon = {
+                        Icon(
+                            if (tv == stage) MetrolistIcons.Filled.Check else MetrolistIcons.Outlined.Cast,
+                            null,
+                            Modifier.size(18.dp),
+                        )
+                    },
+                    label = { Text(stringResource(if (stage) Res.string.bridge_stage else Res.string.google_cast)) },
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.large,
+                )
+            }
+        }
+        if (failure == null) {
+            Text(
+                stringResource(Res.string.bridge_stage_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val message = when (failure) {
+                    CastError.NO_MEDIA -> Res.string.cast_no_media
+                    CastError.PLAYBACK_FAILED -> Res.string.cast_playback_failed
+                    CastError.UNSUPPORTED_STREAM -> Res.string.cast_unsupported_stream
+                    else -> Res.string.cast_connection_failed
+                }
+                Text(stringResource(message), Modifier.weight(1f), color = colors.error)
+                if (retry != null) {
+                    FilledTonalButton(onClick = {
+                        if (!tv) StageCast.stop()
+                        retry()
+                    }) { Text(stringResource(if (tv) Res.string.retry else Res.string.google_cast)) }
+                }
+                IconButton(onClick = { StageCast.stop() }) {
+                    Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.close))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CastRemote(
+    state: CastState,
+    stage: Boolean,
+    connection: PlayerConnection?,
+    onClose: () -> Unit,
+    onStop: () -> Unit,
+    onDevices: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val connecting = state.status == CastConnectionStatus.CONNECTING
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(MetrolistIcons.Filled.Cast, null, Modifier.size(30.dp), tint = colors.primary)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    state.device?.name.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(when {
+                        connecting -> Res.string.scrobble_connecting
+                        stage -> Res.string.bridge_stage
+                        else -> Res.string.listen_together_connected
+                    }),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary,
+                )
+            }
+            FilledTonalIconButton(onClick = onClose) {
+                Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.close))
+            }
+        }
+        if (connecting || state.isBuffering) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.isConnected && connection != null) {
+            val song by connection.currentSong.collectAsState()
+            val playing by connection.isPlaying.collectAsState()
+            val repeat by connection.repeatMode.collectAsState()
+            val shuffled by connection.shuffleModeEnabled.collectAsState()
+            Surface(color = colors.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(song?.title.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        song?.artists?.joinToString { it.name }.orEmpty(),
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    RemotePosition(connection, song?.id)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { connection.toggleShuffle() }, modifier = Modifier.semantics { selected = shuffled }) {
+                            Icon(
+                                MetrolistIcons.Outlined.Shuffle,
+                                stringResource(Res.string.shuffle),
+                                tint = if (shuffled) colors.primary else colors.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { connection.skipToPrevious() }) {
+                            Icon(MetrolistIcons.Filled.SkipNext, stringResource(Res.string.previous), Modifier.rotate(180f))
+                        }
+                        FilledIconButton(onClick = { connection.togglePlayPause() }, modifier = Modifier.size(60.dp)) {
+                            Icon(
+                                if (playing) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
+                                stringResource(if (playing) Res.string.pause else Res.string.play),
+                                Modifier.size(32.dp),
+                            )
+                        }
+                        IconButton(onClick = { connection.skipToNext() }) {
+                            Icon(MetrolistIcons.Filled.SkipNext, stringResource(Res.string.next))
+                        }
+                        IconButton(onClick = { connection.cycleRepeatMode() }) {
+                            Icon(
+                                if (repeat == Player.REPEAT_MODE_ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
+                                stringResource(when (repeat) {
+                                    Player.REPEAT_MODE_ONE -> Res.string.repeat_mode_one
+                                    Player.REPEAT_MODE_ALL -> Res.string.repeat_mode_all
+                                    else -> Res.string.repeat_mode_off
+                                }),
+                                tint = if (repeat == Player.REPEAT_MODE_OFF) colors.onSurfaceVariant else colors.primary,
+                            )
+                        }
+                    }
+                }
+            }
+            var drag by remember(state.device?.id) { mutableStateOf<Float?>(null) }
+            val current = drag ?: state.volume.coerceIn(0f, 1f)
+            val volumeLabel = stringResource(Res.string.volume)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(MetrolistIcons.AutoMirrored.Filled.VolumeUp, null)
+                Slider(
+                    value = current,
+                    onValueChange = { drag = it },
+                    onValueChangeFinished = {
+                        drag?.let { if (stage) StageCast.volume(it) else connection.setVolume(it) }
+                        drag = null
+                    },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = volumeLabel },
+                )
+                Text(castVolumePercent(current).toString() + "%", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        FilledTonalButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(when {
+                connecting -> Res.string.cancel
+                stage -> Res.string.bridge_stage_stop
+                else -> Res.string.disconnect_cast
+            }))
+        }
+        if (!stage && state.isConnected) {
+            TextButton(onClick = onDevices, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.available_devices))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemotePosition(connection: PlayerConnection, songId: String?) {
+    val duration by connection.duration.collectAsState()
+    if (duration <= 0L) return
+    val position by StageStatus.display(connection.currentPosition).collectAsState()
+    var preview by remember(songId) { mutableStateOf<Float?>(null) }
+    val fraction = preview ?: (position.toFloat() / duration).coerceIn(0f, 1f)
+    val label = stringResource(Res.string.cd_playback_position)
+    Slider(
+        value = fraction,
+        onValueChange = { preview = it },
+        onValueChangeFinished = {
+            preview?.let { connection.seekTo((duration * it.toDouble()).toLong()) }
+            preview = null
+        },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatDuration((duration * fraction.toDouble()).toLong()), style = MaterialTheme.typography.labelSmall)
+        Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
 fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
     val context = LocalContext.current
     val manager = AndroidDeviceConnect.manager
@@ -121,6 +444,12 @@ fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
         if (Settings.shared.deviceConnectEnabled) manager.refreshPairingState()
     }
     return DeviceConnectSettingsHost(
+        tvInstaller = if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))
+            null else ({ com.metrolist.android.ui.TvInstallerCard() }),
+        bridgeProfile = {
+            BridgeLinkButton()
+            if (com.metrolist.shared.ui.LocalIsTv.current) com.metrolist.android.ui.TvPlayerShortcut()
+        },
         state = manager.state,
         playbackState = manager.remote.state,
         permissionRequired = !permissionGranted && requiredPermission != null,

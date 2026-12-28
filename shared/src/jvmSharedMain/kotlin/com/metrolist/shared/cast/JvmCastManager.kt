@@ -621,9 +621,9 @@ class JvmCastManager(
     ) {
         val locations =
             withContext(Dispatchers.IO) {
-                addresses
-                    .filterIsInstance<Inet4Address>()
-                    .flatMap(::searchSsdp)
+                addresses.filterIsInstance<Inet4Address>().distinct().map { addr ->
+                    async { runCatching { searchSsdp(addr) }.getOrDefault(emptyList()) }
+                }.flatMap { it.await() }
                     .distinct()
                     .take(MAX_DLNA_DEVICES)
             }
@@ -690,8 +690,12 @@ class JvmCastManager(
             socket.bind(InetSocketAddress(localAddress, 0))
             socket.soTimeout = SSDP_TIMEOUT_MS
             repeat(2) { requests.forEach { bytes -> socket.send(DatagramPacket(bytes, bytes.size, target)) } }
-            while (true) {
-                val buffer = ByteArray(65_507)
+            val deadline = System.nanoTime() + SSDP_TIMEOUT_MS * 1_000_000L
+            val buffer = ByteArray(65_507)
+            while (locations.size < MAX_DLNA_DEVICES) {
+                val remaining = (deadline - System.nanoTime()) / 1_000_000L
+                if (remaining <= 0) break
+                socket.soTimeout = remaining.toInt()
                 val packet = DatagramPacket(buffer, buffer.size)
                 try {
                     socket.receive(packet)
@@ -707,14 +711,18 @@ class JvmCastManager(
 
     private companion object {
         const val TAG = "JvmCastManager"
-        const val DISCOVERY_INTERVAL_MS = 15_000L
-        const val SSDP_TIMEOUT_MS = 3_000
+        const val DISCOVERY_INTERVAL_MS = 4_000L
+        const val SSDP_TIMEOUT_MS = 2_300
         const val MAX_DLNA_DEVICES = 32
 
         // Sonos players answer ZonePlayer searches reliably; generic renderers answer MediaRenderer.
         val SSDP_SEARCH_TARGETS =
             listOf(
                 "urn:schemas-upnp-org:device:MediaRenderer:1",
+                "urn:schemas-upnp-org:device:MediaRenderer:2",
+                "urn:schemas-upnp-org:device:MediaRenderer:3",
+                "urn:schemas-upnp-org:service:AVTransport:1",
+                "urn:schemas-upnp-org:service:AVTransport:2",
                 "urn:schemas-upnp-org:device:ZonePlayer:1",
             )
     }

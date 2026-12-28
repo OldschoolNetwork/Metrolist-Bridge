@@ -1,3 +1,21 @@
+# Metrolist Bridge
+
+[![Download](https://img.shields.io/github/v/release/OldschoolNetwork/Metrolist-Bridge?label=Bridge&color=6353a8)](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest) · [Сборка](BUILD-BRIDGE.md) · [Изменения](androidApp/src/main/assets/musicbridge/changes-ru.md)
+
+Независимый форк [Metrolist](https://github.com/MetrolistGroup/Metrolist) для Android, Android TV и Windows. В Bridge входят «Моя волна», AutoMix, управление между устройствами, перенос профиля по QR и настройки подключения.
+
+| Платформа | Файл в [релизах Bridge](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases) |
+| --- | --- |
+| Телефон и Android TV | Metrolist.apk |
+| Телевизор с 32-битным ARM | Metrolist-Bridge-TV-arm32.apk |
+| Windows x64 | metrolist-installer-windows-x64-…exe |
+
+Для установки с телефона откройте настройки устройств и карточку **Android TV · Google TV**. Подключите оба устройства к одной сети и следуйте инструкции. Для переноса профиля подтвердите приём на своём телевизоре. Не публикуйте код, QR или резервную копию.
+
+Bridge uses its own Android package and release channel. See [build instructions](BUILD-BRIDGE.md) and [release notes](androidApp/src/main/assets/musicbridge/changes.md). The upstream project documentation and its download links below refer to the original Metrolist project.
+
+---
+
 <div style="display: flex; gap: 1rem;">
   <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" height="200" />
   <div>

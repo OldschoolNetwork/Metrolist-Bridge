@@ -5,7 +5,29 @@
 
 package com.metrolist.shared.ui.player
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.sp
+import com.metrolist.shared.generated.resources.*
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
+import com.metrolist.shared.settings.Settings
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,6 +70,7 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
+import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -63,12 +86,14 @@ internal fun PlayerProgressSlider(
     progressColor: Color? = null,
     timerTextStyle: TextStyle = MaterialTheme.typography.labelMedium,
     isLive: Boolean = false,
+    stageOutput: Boolean = false,
 ) {
     val active = LocalPlayerContentActive.current
     val positionActive = LocalPlayerPositionActive.current
     var trackWidthPx by remember { mutableIntStateOf(0) }
     val progressWidthPx = trackWidthPx
-    val currentPosition by key(songId) { viewModel.currentPosition.collectWhilePlayerActive(positionActive) }
+    val clock = if (stageOutput) viewModel.currentPosition else StageStatus.display(viewModel.currentPosition)
+    val currentPosition by key(songId, clock) { clock.collectWhilePlayerActive(positionActive) }
     val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
     val interpolationSpeed = if (isCasting) 1f else playbackSpeed
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
@@ -117,8 +142,8 @@ internal fun PlayerProgressSlider(
             0f
         }
     }
-    val currentSecond by key(songId) {
-        viewModel.currentPosition.collectPlaybackDisplayState(positionActive) { it.coerceAtLeast(0L) / 1_000L }
+    val currentSecond by key(songId, clock) {
+        clock.collectPlaybackDisplayState(positionActive) { it.coerceAtLeast(0L) / 1_000L }
     }
     val bufferedProgress by viewModel.bufferedProgress.collectPlaybackDisplayState(positionActive) {
         progressAtPixel(it, progressWidthPx)
@@ -223,30 +248,122 @@ internal fun PlayerProgressSlider(
     }
 
     if (showTimers) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isLive) {
-                LiveBadge()
-                Text(
-                    text = elapsedText,
-                    style = timerTextStyle,
-                    color = textBackgroundColor.copy(alpha = 0.75f),
-                )
-            } else {
-                Text(
-                    text = elapsedText,
-                    style = timerTextStyle,
-                    color = textBackgroundColor.copy(alpha = 0.75f),
-                )
-                Text(
-                    text = durationText,
-                    style = timerTextStyle,
-                    color = textBackgroundColor.copy(alpha = 0.75f),
-                )
+        Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            if (isProgressAnimating && !isCasting && !isDraggingSlider &&
+                DjMixStatus.overlap.value && Settings.shared.bridgeDjFade && Settings.shared.crossfadeEnabled
+            ) {
+                MixingLabel(textBackgroundColor, progressColor ?: MaterialTheme.colorScheme.primary, timerTextStyle)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isLive) {
+                    LiveBadge()
+                    Text(
+                        text = elapsedText,
+                        style = timerTextStyle,
+                        color = textBackgroundColor.copy(alpha = 0.75f),
+                    )
+                } else {
+                    Text(
+                        text = elapsedText,
+                        style = timerTextStyle,
+                        color = textBackgroundColor.copy(alpha = 0.75f),
+                    )
+                    Text(
+                        text = durationText,
+                        style = timerTextStyle,
+                        color = textBackgroundColor.copy(alpha = 0.75f),
+                    )
+                }
             }
         }
+    }
+}
+
+enum class MixSource { NONE, BEATS, ENERGY, CLOUD, LIVE, ONSETS }
+enum class MixFallback { NONE, CONFIG, QUOTA, OFFLINE, HTTP, INVALID, LATE }
+
+object DjMixStatus {
+    val overlap = mutableStateOf(false)
+    val source = mutableStateOf(MixSource.NONE)
+    val fallback = mutableStateOf(MixFallback.NONE)
+    val provider = mutableStateOf("")
+    val style = mutableStateOf("")
+    val durationMs = mutableStateOf(0L)
+    @Composable
+    fun sourceName(): String = when (source.value) {
+        MixSource.CLOUD -> provider.value
+        MixSource.BEATS -> stringResource(Res.string.bridge_local_beats)
+        MixSource.ENERGY -> stringResource(Res.string.bridge_energy)
+        MixSource.LIVE -> stringResource(Res.string.bridge_live)
+        MixSource.ONSETS -> stringResource(Res.string.bridge_onsets)
+        else -> ""
+    }
+    @Composable
+    fun lastMix(): String {
+        if (source.value == MixSource.NONE) return ""
+        val transition = when (style.value) {
+            "echo" -> stringResource(Res.string.bridge_dj_echo)
+            "loop" -> stringResource(Res.string.bridge_dj_loop)
+            "blend" -> stringResource(Res.string.bridge_dj_eq)
+            else -> stringResource(Res.string.crossfade)
+        }
+        val tenths = (durationMs.value + 50L) / 100L
+        val timing = if (tenths > 0) (tenths * 100L).milliseconds.toString() else ""
+        val status = stringResource(Res.string.bridge_last_mix, sourceName()) +
+            listOf(transition, timing).filter { it.isNotEmpty() }.joinToString(" · ", prefix = " · ")
+        val reason = when (fallback.value) {
+            MixFallback.CONFIG -> Res.string.bridge_mix_config
+            MixFallback.QUOTA -> Res.string.bridge_mix_quota
+            MixFallback.OFFLINE -> Res.string.bridge_mix_network
+            MixFallback.HTTP -> Res.string.bridge_mix_error
+            MixFallback.INVALID -> Res.string.bridge_mix_invalid
+            MixFallback.LATE -> Res.string.bridge_mix_late
+            MixFallback.NONE -> return status
+        }
+        return status + " · " + stringResource(reason)
+    }
+}
+
+@Composable
+private fun MixingLabel(foreground: Color, accent: Color, style: TextStyle) {
+    val loop = rememberInfiniteTransition(label = "DJ")
+    val phase by loop.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1650, easing = LinearEasing)), label = "Mixing",
+    )
+    val ink = lerp(foreground, accent, 0.32f).copy(alpha = 0.82f)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Canvas(Modifier.size(15.dp)) {
+            val turn = 2 * PI * phase
+            val sweep = PI * (1.36 + 0.4 * sin(turn))
+            val path = Path()
+            for (i in 0..112) {
+                val angle = sweep * i / 112
+                val radius = size.minDimension * (0.377 + 0.048 * sin(angle * 8 + turn))
+                val x = center.x + (cos(angle + turn) * radius).toFloat()
+                val y = center.y + (sin(angle + turn) * radius).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, foreground, style = Stroke(width = 1.45.dp.toPx(), cap = StrokeCap.Round))
+        }
+        var width by remember { mutableIntStateOf(1) }
+        val x = (phase * 1.86f - 0.43f) * width
+        Text(
+            listOf(stringResource(Res.string.bridge_mixing), DjMixStatus.sourceName()).filter { it.isNotBlank() }.joinToString(" · "),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 162.dp).onSizeChanged { width = it.width },
+            maxLines = 1,
+            style = style.copy(
+                letterSpacing = 0.3.sp,
+                brush = Brush.linearGradient(
+                    listOf(ink, foreground.copy(alpha = 1f), ink),
+                    start = Offset(x - width * 0.42f, 0f),
+                    end = Offset(x + width * 0.42f, 0f),
+                ),
+            ),
+        )
     }
 }

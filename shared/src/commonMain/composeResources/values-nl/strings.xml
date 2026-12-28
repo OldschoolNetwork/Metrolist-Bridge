@@ -1326,4 +1326,13 @@
     <string name="settings_resume_prompt_summary">Vraag om bevestiging voordat de opgeslagen wachtrij bij het starten wordt hervat</string>
     <string name="settings_player_layout_summary">Wijzig de indeling van hoezen en afspeelknoppen</string>
     <string name="settings_filter_q_summary">Q bepaalt de breedte of resonantie van het geselecteerde filter</string>
+    <string name="bridge_wave">Mijn golf</string>
+    <string name="bridge_mixing">Mixen</string>
+    <string name="bridge_wave_summary">Favorieten en ontdekkingen</string>
+    <string name="bridge_wave_empty">Like nummers of luister opnieuw</string>
+    <string name="bridge_familiar">Bekend</string>
+    <string name="bridge_balance">Balans</string>
+    <string name="bridge_discover">Ontdek</string>
+    <string name="bridge_limit">Maximale duur (min)</string>
+    <string name="bridge_all_albums">Alle albums downloaden</string>
 </resources>

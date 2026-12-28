@@ -9,7 +9,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material3.OutlinedTextField
+import com.metrolist.shared.generated.resources.bridge_pair_pair_enter
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -121,6 +123,7 @@ fun DeviceConnectPairingDialog(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
+    var code by remember(request.requestId) { mutableStateOf("") }
     val deviceName = request.deviceName.ifBlank { request.deviceId }
     AlertDialog(
         onDismissRequest = onReject,
@@ -129,6 +132,9 @@ fun DeviceConnectPairingDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (request.sas.isBlank()) {
                     Text(stringResource(Res.string.device_connect_pair_same_account_message, deviceName))
+                } else if (request.inputCode) {
+                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isLetterOrDigit).take(16) },
+                        label = { Text(stringResource(Res.string.bridge_pair_pair_enter)) }, singleLine = true)
                 } else {
                     Text(stringResource(Res.string.device_connect_pair_code_message, deviceName))
                     val spokenCode = request.sas.toCharArray().joinToString(" ")
@@ -142,7 +148,7 @@ fun DeviceConnectPairingDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onApprove, shapes = ButtonDefaults.shapes()) {
+            TextButton(onClick = onApprove, enabled = !request.inputCode || code.equals(request.sas.filter(Char::isLetterOrDigit), true), shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.approve))
             }
         },

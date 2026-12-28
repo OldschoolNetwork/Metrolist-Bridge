@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,6 +154,7 @@ fun PlayerPrimaryControls(
     previousText: String = stringResource(Res.string.previous),
     nextText: String = stringResource(Res.string.next),
     showLoadingIndicator: Boolean = true,
+    labelStyle: TextStyle? = null,
 ) {
     val haptics = rememberMetrolistHaptics()
     val prevInteractionSource = remember { MutableInteractionSource() }
@@ -326,7 +328,7 @@ fun PlayerPrimaryControls(
                         val playPauseText = if (isPlaying) pauseText else playText
                         val labelEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                         val labelSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
-                        Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
+                        Spacer(Modifier.width(if (isCompact || labelStyle != null) 6.dp else 10.dp))
                         AnimatedContent(
                             targetState = playPauseText,
                             modifier =
@@ -343,7 +345,7 @@ fun PlayerPrimaryControls(
                             Text(
                                 labelText,
                                 style =
-                                    (if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge).copy(
+                                    (labelStyle ?: if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge).copy(
                                         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
                                     ),
                                 autoSize =
@@ -352,10 +354,10 @@ fun PlayerPrimaryControls(
                                     } else {
                                         TextAutoSize.StepBased(
                                             minFontSize = MaterialTheme.typography.labelSmall.fontSize,
-                                            maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                                            maxFontSize = labelStyle?.fontSize ?: MaterialTheme.typography.titleLarge.fontSize,
                                         )
                                     },
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = labelStyle?.fontWeight ?: FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

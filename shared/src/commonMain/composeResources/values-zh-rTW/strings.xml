@@ -778,4 +778,28 @@
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">用迷你播放器播放影片</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">迷你播放器關閉時，仍然顯示音樂影片</string>
     <string name="appearance_mini_player_swipe_sensitivity">滑動敏感度</string>
+    <string name="bridge_wave">我的電台</string>
+    <string name="bridge_mixing">混音中</string>
+    <string name="bridge_wave_summary">收藏與新發現</string>
+    <string name="bridge_wave_empty">請按讚或多聽幾次歌曲</string>
+    <string name="bridge_familiar">熟悉</string>
+    <string name="bridge_balance">平衡</string>
+    <string name="bridge_discover">探索</string>
+    <string name="bridge_limit">最長時間（分鐘）</string>
+    <string name="bridge_name">網橋</string>
+    <string name="bridge_like_download">自動為下載的歌曲按讚</string>
+    <string name="bridge_delete_unlike">取消按讚時刪除應用程式內的下載</string>
+    <string name="bridge_export_mp3">同時將 MP3 存到音樂資料夾</string>
+    <string name="bridge_mp3">儲存為 MP3</string>
+    <string name="bridge_mp3_artist">所有歌曲 · MP3</string>
+    <string name="bridge_all_albums">下載全部專輯</string>
+    <string name="bridge_preparing">正在收集歌曲…</string>
+    <string name="bridge_queued">已排入佇列 · %1$d</string>
+    <string name="bridge_partial">無法播放的專輯 · %1$d</string>
+    <string name="bridge_mp3_fail">MP3 匯出失敗 · %1$s</string>
+    <string name="bridge_mp3_saved">已儲存至 Music/Metrolist</string>
+    <string name="bridge_confirm">下載 %1$d 首歌曲？</string>
+    <string name="bridge_dj">DJ 轉場 · Beta</string>
+    <string name="bridge_dj_hint">同步速度相近的已下載歌曲節拍</string>
+    <string name="bridge_notes">我的電台 · 下載全部專輯 · 儲存為 MP3 · DJ 轉場 · Gemini · Gemma</string>
 </resources>

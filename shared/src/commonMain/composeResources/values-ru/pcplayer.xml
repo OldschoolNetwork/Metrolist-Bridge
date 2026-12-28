@@ -1,0 +1,4 @@
+<resources>
+    <string name="desktop_play_button_label">Показывать текст на кнопке воспроизведения и паузы</string>
+    <string name="desktop_playing_on">Воспроизведение на устройстве «%1$s»</string>
+</resources>

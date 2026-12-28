@@ -208,6 +208,7 @@ object DownloadManager {
         }
     private val client by clientDelegate
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    internal val mp3Exports = DesktopMp3Exports(scope)
     private val downloadSemaphore = Semaphore(6)
     private val transcodeSemaphore = Semaphore(2)
     private val enrichmentSemaphore = Semaphore(6)
@@ -316,7 +317,27 @@ object DownloadManager {
         _downloadTitles.value = pendingSongs.mapValues { it.value.title }
         scope.launch {
             SongLikeState.newLikes.collect { song ->
-                if (Settings.shared.autoDownloadOnLike) download(song)
+                if (Settings.shared.autoDownloadOnLike && SongLikeState.isLiked(song.id)) download(song)
+            }
+        }
+        scope.launch {
+            SongLikeState.explicitUnlikes.collect { songs ->
+                if (!Settings.shared.bridgeDeleteOnUnlike) return@collect
+                val ids =
+                    songs
+                        .filterNot { it.isLocal || SongLikeState.isLiked(it.id) }
+                        .map { it.id }
+                        .filter { it in _downloadStates.value }
+                if (ids.isEmpty()) return@collect
+                try {
+                    mp3Exports.cancelAndAwait(ids.toSet())
+                    val unliked = ids.filterNot(SongLikeState::isLiked).toSet()
+                    if (unliked.isNotEmpty() && Settings.shared.bridgeDeleteOnUnlike) deleteStoredDownloads(unliked)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.error("DownloadManager", "Could not remove unliked downloads", e)
+                }
             }
         }
         scope.launch {
@@ -776,6 +797,7 @@ object DownloadManager {
                             .filterNot { it in retainedIds }
                             .filter(::isValidSongId)
                             .toSet()
+                    mp3Exports.cancelAndAwait(ids)
                     val removed =
                         withContext(Dispatchers.IO) {
                             synchronized(metadataLock) {
@@ -1016,6 +1038,7 @@ object DownloadManager {
 
                         val targetSongId = song.id
                         val targetSongThumbnail = song.thumbnail
+                        val exportMp3 = Settings.shared.bridgeExportMp3
 
                         val enrichmentJob =
                             scope.launch(start = CoroutineStart.LAZY) {
@@ -1057,6 +1080,9 @@ object DownloadManager {
                                     AppLogger.warning("DownloadManager", "Could not save optional download artwork metadata", e)
                                 } finally {
                                     downloadedThumbPath?.let { safePersistedFile(it)?.delete() }
+                                    if (exportMp3 && enrichmentJobs[targetSongId] === coroutineContext[Job]) {
+                                        getDownloadMetadata(targetSongId)?.let { mp3Exports.enqueue(listOf(it)) }
+                                    }
                                     enrichmentJobs.remove(targetSongId, coroutineContext[Job])
                                 }
                             }
@@ -1070,6 +1096,12 @@ object DownloadManager {
                         }
                     }
                     lyricsEnricher.enqueue(song)
+                    coroutineContext.ensureActive()
+                    if (Settings.shared.bridgeLikeDownloads && isDownloaded(song.id) &&
+                        !SongLikeState.isLiked(song.id) && !SongLikeState.isDisliked(song.id)
+                    ) {
+                        SongLikeState.addLike(song)
+                    }
                 } catch (e: CancellationException) {
                     if (!published) audioPath?.let { safePersistedFile(it)?.delete() }
                     thumbnailPath?.let { safePersistedFile(it)?.delete() }
@@ -1163,6 +1195,7 @@ object DownloadManager {
     internal suspend fun deleteDownloadsAndAwait(songIds: Collection<String>) {
         val ids = songIds.filter(::isValidSongId).toSet()
         if (ids.isEmpty()) return
+        mp3Exports.cancelAndAwait(ids)
         withContext(Dispatchers.IO) { deleteStoredDownloads(ids) }
     }
 

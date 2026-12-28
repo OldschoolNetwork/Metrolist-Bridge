@@ -334,4 +334,13 @@
     <string name="settings_resume_prompt_summary">Spørg, før den gemte kø genoptages, når appen starter</string>
     <string name="settings_player_layout_summary">Skift placeringen af omslag og afspilningsknapper</string>
     <string name="settings_filter_q_summary">Q styrer bredden eller resonansen for det valgte filter</string>
+    <string name="bridge_wave">Min bølge</string>
+    <string name="bridge_mixing">Mikser</string>
+    <string name="bridge_wave_summary">Favoritter og nye fund</string>
+    <string name="bridge_wave_empty">Synes godt om sange eller lyt igen</string>
+    <string name="bridge_familiar">Kendt</string>
+    <string name="bridge_balance">Balance</string>
+    <string name="bridge_discover">Opdag</string>
+    <string name="bridge_limit">Maks. længde (min)</string>
+    <string name="bridge_all_albums">Download alle album</string>
 </resources>

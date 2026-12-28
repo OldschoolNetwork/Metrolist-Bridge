@@ -96,7 +96,10 @@ fun HomeScreen() {
 
     val homeError = uiState.error?.localizedYouTubeRequestError(Res.string.home_load_failed)
     if (homeError != null && uiState.hasNoHomeContent()) {
-        RetryableError(homeError, HomeState::refresh)
+        androidx.compose.foundation.layout.Column {
+            DesktopWaveCard()
+            RetryableError(homeError, HomeState::refresh)
+        }
         return
     }
 
@@ -159,6 +162,7 @@ fun HomeScreen() {
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = MdSpacing.sm, bottom = 32.dp),
             header = { horizontalShelves ->
+                item(key = "bridge_wave") { DesktopWaveCard() }
                 if (uiState.chips.isNotEmpty()) {
                     item(key = "chips") {
                         val scrollState = rememberScrollState()

@@ -574,7 +574,7 @@ open class DesktopLyricsState internal constructor(
             }
     }
 
-    fun setManualLyricsTranslation(enabled: Boolean) {
+    fun setManualLyricsTranslation(enabled: Boolean, regenerate: Boolean = false) {
         val songId = currentTrack()?.id ?: return
         if (currentLyricsSongId != songId || currentLyricsEntries.isEmpty()) return
         val entries = currentLyricsEntries
@@ -592,7 +592,7 @@ open class DesktopLyricsState internal constructor(
                 previousRetimeJob?.join()
                 if (currentTrack()?.id != songId || requestId != lyricsRequestId) return@launch
                 try {
-                    val enriched = enrichLyrics(songId, entries, requestId)
+                    val enriched = enrichLyrics(songId, entries, requestId, regenerate = regenerate)
                     if (currentTrack()?.id == songId && requestId == lyricsRequestId) currentLyricsEntries = enriched
                 } finally {
                     if (currentTrack()?.id == songId && requestId == lyricsRequestId) isLyricsLoading = false
@@ -605,6 +605,7 @@ open class DesktopLyricsState internal constructor(
         entries: List<LyricsEntry>,
         requestId: Long,
         allowRemoteTranslation: Boolean = true,
+        regenerate: Boolean = false,
         onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         try {
@@ -613,6 +614,7 @@ open class DesktopLyricsState internal constructor(
                     songId,
                     entries,
                     forceAiTranslation = manualAiTranslationEnabled,
+                    regenerate = regenerate,
                     allowRemoteTranslation = allowRemoteTranslation && failedTranslationRequestId != requestId,
                     onDictionaryPreparation = onDictionaryPreparation,
                     onTranslationProgress = { progress ->

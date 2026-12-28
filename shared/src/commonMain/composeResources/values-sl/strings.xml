@@ -560,4 +560,13 @@
     <string name="lyrics_capability_unsynced">Nesinhroniziran</string>
     <string name="lyrics_youtube_captions">YouTube napisi</string>
     <string name="edit_playlist_cover">Uredi sliko seznama predvajanja</string>
+    <string name="bridge_wave">Moj val</string>
+    <string name="bridge_mixing">Mešanje</string>
+    <string name="bridge_wave_summary">Priljubljene in nove skladbe</string>
+    <string name="bridge_wave_empty">Všečkajte skladbe ali poslušajte znova</string>
+    <string name="bridge_familiar">Znane</string>
+    <string name="bridge_balance">Uravnoteženo</string>
+    <string name="bridge_discover">Odkrij</string>
+    <string name="bridge_limit">Najdaljše trajanje (min)</string>
+    <string name="bridge_all_albums">Prenesi vse albume</string>
 </resources>

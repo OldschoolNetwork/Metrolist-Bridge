@@ -169,11 +169,14 @@ import androidx.compose.ui.zIndex
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.cast.CastState
+import com.metrolist.shared.generated.resources.bridge_playing_on
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.bridge_dj_voice
+import androidx.compose.material3.IconButton
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.lyrics
@@ -815,6 +818,7 @@ fun PlayerScreen(
             isInPipMode = LocalIsInPipMode.current,
         )
     val uiState by viewModel.uiState.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
+    StageLyrics.Bind(viewModel)
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
     val isImmersive = Settings.shared.immersivePlayer
@@ -907,6 +911,8 @@ fun PlayerScreen(
     val isPlaying =
         uiState.isPlaying ||
             (wantsPlayback && !castState.isConnected && (isPlaybackLoading || playbackResource == null))
+    val remoteName = platform.remotePlaybackName()
+    val linkedPlayer = platform.isDeviceConnectActive()
     var showDeviceConnectSheet by remember { mutableStateOf(false) }
     val openCastDialog = platform.rememberCastDialogLauncher { showDeviceConnectSheet = true }
     val isVideoModeActive by playerConnection?.isVideoModeActive?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -1023,7 +1029,7 @@ fun PlayerScreen(
     val isArtworkCover = currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC
     val renderAnimatedCover = artworkAllowedOnNetwork && canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
     val artworkOverlayContent by rememberUpdatedState<@Composable (Modifier) -> Unit> { artworkModifier ->
-        if (renderAnimatedCover && isArtworkCover && (!isTv || !uiState.isLyricsVisible)) {
+        if (renderAnimatedCover && isArtworkCover && !isTv) {
             canvasLayers.Render(
                 current = currentCanvasLayer,
                 playing = isPlaying && !uiState.isLyricsVisible,
@@ -1231,7 +1237,7 @@ fun PlayerScreen(
                 } else {
                     playerLayoutMode(screenWidth, maxHeight) == PlayerLayoutMode.LANDSCAPE
                 }
-            val useTabletLayout = isTv && useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
+            val useTabletLayout = isTv && useLandscapeLayout && maxHeight >= 380.dp
             val compactPortraitHeight = !useLandscapeLayout && maxHeight < 560.dp
             // Short split-screen windows shrink the centred artwork to a sliver; show it beside the title as lyrics do.
             val artworkBesideTitle = !useLandscapeLayout && !isTv && !usesFullscreenThumbnail && maxHeight < ArtworkBesideTitleMaxHeight
@@ -1308,9 +1314,14 @@ fun PlayerScreen(
             val controlsBesideArtwork = useLandscapeLayout && !useTabletLayout && !landscapeQueueVisible
             // Phone landscape has no room above the controls, so cast and the audio/video switch move into the player menu.
             val landscapeMenuActions =
-                if (useLandscapeLayout && !isTv && !landscapeQueueVisible) {
+                if (!isTv) {
                     buildList {
-                        if (showVideoButton) {
+                        if (StageStatus.available.value) {
+                            add(PlayerMenuAction(icon = MetrolistIcons.Rounded.Mic,
+                                title = stringResource(Res.string.bridge_dj_voice), selected = Settings.shared.bridgeDjVoice,
+                                onClick = { Settings.shared.bridgeDjVoice = !Settings.shared.bridgeDjVoice }))
+                        }
+                        if (useLandscapeLayout && !landscapeQueueVisible && showVideoButton) {
                             add(
                                 PlayerMenuAction(
                                     icon =
@@ -1331,10 +1342,10 @@ fun PlayerScreen(
                                 ),
                             )
                         }
-                        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
+                        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.castEnabled) {
                             add(
                                 PlayerMenuAction(
-                                    icon = if (castState.isConnected) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+                                    icon = if (castState.isConnected || StageStatus.active.value || linkedPlayer) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
                                     title = stringResource(Res.string.cast),
                                     onClick = {
                                         showPlayerMenu = false
@@ -1668,7 +1679,7 @@ fun PlayerScreen(
                                 onShowPlayerMenu = { showPlayerMenu = true },
                                 onShowSleepTimer = { showSleepTimerDialog = true },
                                 onOpenCast = openCastDialog,
-                                isCasting = castState.isConnected,
+                                isCasting = castState.isConnected || linkedPlayer,
                                 isBuffering = castState.isBuffering,
                             )
                         } else if (useLandscapeLayout) {
@@ -1797,6 +1808,18 @@ fun PlayerScreen(
                                         ).padding(horizontal = 24.dp)
                                         .padding(top = 16.dp),
                             ) {
+                                if (remoteName != null || (uiState.isLyricsVisible && linkedPlayer)) {
+                                    androidx.compose.material3.TextButton(onClick = openCastDialog, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(MetrolistIcons.Filled.Cast, stringResource(Res.string.cast), Modifier.size(20.dp))
+                                        if (remoteName != null)
+                                            Text(stringResource(Res.string.bridge_playing_on, remoteName),
+                                                modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+                                    }
+                                }
+                                val waveTitle = uiState.queueTitle?.takeIf { it.startsWith("♫ ") }
+                                if (waveTitle != null && (showVideoButton || playerActionsAtBottom || uiState.isLyricsVisible)) {
+                                    WavePlayerHeading(waveTitle, textBackgroundColor, Modifier.fillMaxWidth())
+                                }
                                 AnimatedContent(
                                     targetState = uiState.isLyricsVisible,
                                     transitionSpec = {
@@ -1817,7 +1840,7 @@ fun PlayerScreen(
                                             onSeek = viewModel::seekToPosition,
                                             isLoading = uiState.isLyricsLoading,
                                             textColor = textBackgroundColor,
-                                            isCasting = castState.isConnected,
+                                            isCasting = castState.isConnected || linkedPlayer,
                                             isBuffering = castState.isBuffering,
                                         )
                                     } else {
@@ -2043,18 +2066,22 @@ fun PlayerScreen(
                                                         }
                                                     }
 
-                                                    if (!showVideoButton && playerType == PlayerType.CLASSIC) {
+                                                    if (!showVideoButton && waveTitle != null) {
+                                                        WavePlayerHeading(waveTitle, textBackgroundColor,
+                                                            Modifier.align(Alignment.Center).padding(horizontal = 60.dp))
+                                                    } else if (!showVideoButton && playerType == PlayerType.CLASSIC) {
                                                         Column(
                                                             horizontalAlignment = Alignment.CenterHorizontally,
                                                             modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
                                                         ) {
                                                             Text(
-                                                                text = stringResource(Res.string.now_playing),
+                                                                text = uiState.queueTitle?.takeIf { it.startsWith("♫ ") }?.removePrefix("♫ ")?.substringBefore('\n')
+                            ?: stringResource(Res.string.now_playing),
                                                                 style = MaterialTheme.typography.titleMedium,
                                                                 color = textBackgroundColor,
                                                                 maxLines = 1,
                                                             )
-                                                            uiState.queueTitle?.takeIf { it.isNotBlank() }?.let { playingFrom ->
+                                                            uiState.queueTitle?.let { if (it.startsWith("♫ ")) it.substringAfter('\n', "") else it }?.takeIf { it.isNotBlank() }?.let { playingFrom ->
                                                                 Text(
                                                                     text = playingFrom,
                                                                     style = MaterialTheme.typography.titleMedium,
@@ -2112,13 +2139,13 @@ fun PlayerScreen(
                                                                 colors =
                                                                     IconButtonDefaults.filledIconButtonColors(
                                                                         containerColor =
-                                                                            if (castState.isConnected) {
+                                                                            if (castState.isConnected || StageStatus.active.value || linkedPlayer) {
                                                                                 MaterialTheme.colorScheme.primary
                                                                             } else {
                                                                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                                                                             },
                                                                         contentColor =
-                                                                            if (castState.isConnected) {
+                                                                            if (castState.isConnected || StageStatus.active.value || linkedPlayer) {
                                                                                 MaterialTheme.colorScheme.onPrimary
                                                                             } else {
                                                                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -2128,7 +2155,7 @@ fun PlayerScreen(
                                                             ) {
                                                                 Icon(
                                                                     imageVector =
-                                                                        if (castState.isConnected) {
+                                                                        if (castState.isConnected || StageStatus.active.value || linkedPlayer) {
                                                                             MetrolistIcons.Filled.Cast
                                                                         } else {
                                                                             MetrolistIcons.Outlined.Cast
@@ -2198,7 +2225,7 @@ fun PlayerScreen(
                                                             } else {
                                                                 textBackgroundColor
                                                             },
-                                                        isCasting = castState.isConnected,
+                                                        isCasting = castState.isConnected || linkedPlayer,
                                                         isBuffering = castState.isBuffering,
                                                         hasBackground = usesFullscreenThumbnail || canvasMinimalUi,
                                                         aboveArtwork = activeLyricsAboveArtwork,
@@ -2391,7 +2418,9 @@ fun PlayerScreen(
                                 Row(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().padding(
+                                            bottom = if (lyricsFullscreen) navigationBarBottomPadding + 20.dp else 0.dp,
+                                        ),
                                 ) {
                                     Row(
                                         modifier = Modifier.weight(1f),
@@ -2648,7 +2677,7 @@ fun PlayerScreen(
                                             isPlaying = isPlaying,
                                             textBackgroundColor = textBackgroundColor,
                                             canSeek = !isListenTogetherGuest,
-                                            isCasting = castState.isConnected,
+                                            isCasting = castState.isConnected || linkedPlayer,
                                             songId = currentSong?.id,
                                             progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
                                             isLive = uiState.isLive || playbackResource?.isLive == true,
@@ -2934,7 +2963,7 @@ fun PlayerScreen(
                                                 } else {
                                                     null
                                                 },
-                                            isCasting = castState.isConnected,
+                                            isCasting = castState.isConnected || linkedPlayer,
                                             onVideoClick =
                                                 if (playerActionsAtBottom && showVideoButton) {
                                                     {
@@ -3123,6 +3152,19 @@ fun PlayerScreen(
                         platform.LyricsMenu(
                             viewModel = viewModel,
                             onDismiss = { showLyricsMenu = false },
+                            castAction =
+                                if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.castEnabled) {
+                                    PlayerMenuAction(
+                                        icon = if (castState.isConnected || StageStatus.active.value || linkedPlayer) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+                                        title = stringResource(Res.string.cast),
+                                        onClick = {
+                                            showLyricsMenu = false
+                                            openCastDialog()
+                                        },
+                                    )
+                                } else {
+                                    null
+                                },
                             onShowLyricsOffset = {
                                 showLyricsMenu = false
                                 showLyricsOffsetEditor = true
@@ -3145,3 +3187,25 @@ private fun FullscreenBackgroundBounds(
 
 private val MinPortraitPlayerHeight = 420.dp
 private val ArtworkBesideTitleMaxHeight = 600.dp
+
+
+object WaveMenuRequest {
+    val open = androidx.compose.runtime.mutableStateOf(false)
+}
+
+@Composable
+internal fun WavePlayerHeading(title: String, tint: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    val source = title.removePrefix("♫ ")
+    val name = source.substringAfter('\n', "")
+    Column(
+        modifier = modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { WaveMenuRequest.open.value = true }
+            .padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(source.substringBefore('\n'), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = if (name.isBlank()) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
+            color = if (name.isBlank()) tint else tint.copy(alpha = .82f))
+        if (name.isNotBlank()) Text(name, maxLines = 1, style = MaterialTheme.typography.titleMedium,
+            color = tint, modifier = Modifier.playbackMarquee(iterations = 2, initialDelayMillis = 1800, velocity = 30.dp))
+    }
+}

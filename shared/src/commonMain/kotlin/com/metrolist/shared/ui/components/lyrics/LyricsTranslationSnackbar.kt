@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
-internal fun LyricsTranslationFailure.messageResource(): StringResource =
+fun LyricsTranslationFailure.messageResource(): StringResource =
     when (this) {
         LyricsTranslationFailure.DATA_POLICY -> Res.string.ai_translation_failed_privacy
         LyricsTranslationFailure.AUTHENTICATION -> Res.string.ai_translation_failed_key

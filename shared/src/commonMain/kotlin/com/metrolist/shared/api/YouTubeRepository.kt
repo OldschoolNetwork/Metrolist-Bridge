@@ -319,6 +319,14 @@ internal fun JsonObject.searchContinuationShelf(): SearchContinuationShelf? {
     )
 }
 
+object BridgeBrowse {
+    var publicMusic: suspend () -> List<HomeSection> = { emptyList() }
+    var artistSongs: suspend (String) -> List<SongItem> = { emptyList() }
+    var search: suspend (String, Boolean) -> List<SongItem> = { _, _ -> emptyList() }
+    var useLogin: (String) -> Boolean = { true }
+    var catalogStatus: (Any, String, List<HomeSection>?, Exception?) -> Unit = { _, _, _, _ -> }
+}
+
 class YouTubeRepository(
     private val innerTube: InnerTube,
     private val streamResolverProvider: () -> StreamResolver? = { null },
@@ -571,7 +579,28 @@ class YouTubeRepository(
         params: String? = null,
         browseId: String = "FEmusic_home",
         setLogin: Boolean = innerTube.useLoginForBrowse,
-    ): HomePageData = browseOperations.getHomePageData(params, browseId, setLogin)
+    ): HomePageData {
+        val call = Any()
+        BridgeBrowse.catalogStatus(call, browseId, null, null)
+        return try {
+            val page = browseOperations.getHomePageData(params, browseId, setLogin)
+            val home = if (params == null && browseId == "FEmusic_home" && page.sections.isEmpty()) {
+                page.copy(sections = BridgeBrowse.publicMusic())
+            } else page
+            BridgeBrowse.catalogStatus(call, browseId, home.sections, null)
+            home
+        } catch (e: Exception) {
+            if (e !is CancellationException && params == null && browseId == "FEmusic_home") {
+                val shelves = BridgeBrowse.publicMusic()
+                if (shelves.isNotEmpty()) {
+                    BridgeBrowse.catalogStatus(call, browseId, shelves, null)
+                    return HomePageData(sections = shelves)
+                }
+            }
+            BridgeBrowse.catalogStatus(call, browseId, null, e)
+            throw e
+        }
+    }
 
     internal fun browseUsesLogin(browseId: String?): Boolean =
         innerTube.useLoginForBrowse || browseId?.startsWith("FEmusic_library") == true ||
@@ -859,11 +888,18 @@ class YouTubeRepository(
         var failureStage = "artist_browse"
         var httpStatus: Int? = null
         return try {
-            val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = true)
+            val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = channelId, setLogin = BridgeBrowse.useLogin(channelId))
             httpStatus = response.status.value
             failureStage = "artist_response"
             YouTubeArtistParser
                 .parseArtist(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT), channelId)
+                .let { page ->
+                    if (page.sections.values.any { list -> list.any { it is SongItem && !it.isVideoSong && !it.isUnavailable } }) page
+                    else {
+                        val fallback = BridgeBrowse.artistSongs(channelId)
+                        if (fallback.isEmpty()) page else page.copy(sections = page.sections + (getString(Res.string.songs) to fallback))
+                    }
+                }
                 .also { requireVisitorCompatibleSession(requestSession) }
         } catch (e: CancellationException) {
             if (canRetrySessionRead(requestSession)) return getArtist(channelId)
@@ -1603,7 +1639,7 @@ class YouTubeRepository(
         return try {
             val response =
                 readAccountBrowse(requestSession, albumId) {
-                    innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
+                    innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = BridgeBrowse.useLogin(albumId))
                 }
             requireCurrentSession(requestSession)
             YouTubeAlbumParser
@@ -1649,7 +1685,7 @@ class YouTubeRepository(
         return try {
             val response =
                 readAccountBrowse(requestSession, albumId) {
-                    innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
+                    innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = BridgeBrowse.useLogin(albumId))
                 }
             stage = "header"
             val albumHeader = YouTubeAlbumParser.parseAlbumHeader(response, albumId)
@@ -1828,6 +1864,10 @@ class YouTubeRepository(
             } else {
                 null
             }
+        if (wasConnected && remote?.summaries.orEmpty().none { group -> group.items.any { it is SongItem } }) {
+            val videos = BridgeBrowse.search(query, true)
+            if (videos.isNotEmpty()) return SearchSummaryPage(listOf(SearchSummary(getString(Res.string.songs), videos)) + remote?.summaries.orEmpty())
+        }
         if (remote != null && !remote.onlineSearchFailed) return remote
         val local = searchOffline(query)
         return SearchSummaryPage(
@@ -1907,6 +1947,11 @@ class YouTubeRepository(
             } else {
                 null
             }
+        if (wasConnected && allowOfflineFallback && continuation == null && remote?.items.isNullOrEmpty() &&
+            (filter == SearchFilter.SONG || filter == SearchFilter.VIDEO)) {
+            val backup = BridgeBrowse.search(query, filter == SearchFilter.VIDEO)
+            if (backup.isNotEmpty()) return SearchResultPage(backup)
+        }
         if (remote != null && !remote.onlineSearchFailed) return remote
         check(continuation == null) { "Search continuation failed" }
         val local =
@@ -2497,7 +2542,7 @@ class YouTubeRepository(
     internal suspend fun saveAlbumToLibrary(albumId: String): AlbumItem {
         val session = innerTube.sessionSnapshot()
         check(innerTube.hasSapCookieAuth(session))
-        val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
+        val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = BridgeBrowse.useLogin(albumId))
         check(response.status.isSuccess()) { "Album browse failed with HTTP ${response.status.value}" }
         val album =
             checkNotNull(

@@ -130,6 +130,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
     val isInListenTogetherRoom by ListenTogetherState.listenTogetherManager.isInRoom.collectAsState()
     val customPages =
         buildSet {
+            if (OsUtil.isWindows) add(SettingsPageId.BRIDGE)
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
             add(SettingsPageId.UPDATES)
@@ -548,6 +549,8 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         fontDownloadActions = fontDownloadActions,
                         pageContent = { page, _, _ ->
                             when (page) {
+                                SettingsPageId.BRIDGE -> DesktopBridgeSettings(colorScheme)
+
                                 SettingsPageId.STORAGE -> {
                                     StorageSettingsScreen(
                                         colorScheme,

@@ -70,6 +70,7 @@ import com.metrolist.shared.generated.resources.none
 import com.metrolist.shared.generated.resources.scrobble_connecting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -162,9 +163,9 @@ fun ConnectedDevicesContent(
                     }
                     activePeer?.let { peer ->
                         ConnectedDeviceRow(
-                            name = peer.name,
+                            name = peer.name.removePrefix("♫ "),
                             subtitle = stringResource(Res.string.app_name),
-                            icon = MetrolistIcons.Outlined.Devices,
+                            icon = null,
                             index = count - 1,
                             count = count,
                             connected = true,
@@ -197,9 +198,9 @@ fun ConnectedDevicesContent(
                     }
                     availablePeers.forEachIndexed { index, peer ->
                         ConnectedDeviceRow(
-                            peer.name,
+                            peer.name.removePrefix("♫ "),
                             stringResource(Res.string.app_name),
-                            MetrolistIcons.Outlined.Devices,
+                            null,
                             index + availableCast.size,
                             count,
                             enabled = !castState.isConnected && castState.status != CastConnectionStatus.CONNECTING,
@@ -322,7 +323,7 @@ private fun EmptyDeviceSection(label: String) {
 private fun ConnectedDeviceRow(
     name: String,
     subtitle: String,
-    icon: ImageVector,
+    icon: ImageVector?,
     index: Int,
     count: Int,
     onClick: () -> Unit,
@@ -351,7 +352,13 @@ private fun ConnectedDeviceRow(
                 Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (icon == null) {
+                    androidx.compose.foundation.Image(
+                        org.jetbrains.compose.resources.painterResource(Res.drawable.logo),
+                        stringResource(Res.string.app_name),
+                        Modifier.size(32.dp),
+                    )
+                } else Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleMedium)

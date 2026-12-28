@@ -512,4 +512,13 @@
     <string name="settings_resume_prompt_summary">בקשת אישור לפני חידוש התור השמור בהפעלת היישום</string>
     <string name="settings_player_layout_summary">שינוי סידור העטיפות ופקדי הנגינה</string>
     <string name="settings_filter_q_summary">Q קובע את הרוחב או התהודה של המסנן שנבחר</string>
+    <string name="bridge_wave">הגל שלי</string>
+    <string name="bridge_mixing">מיקס</string>
+    <string name="bridge_wave_summary">מועדפים ותגליות</string>
+    <string name="bridge_wave_empty">סמנו שירים שאהבתם או האזינו שוב</string>
+    <string name="bridge_familiar">מוכר</string>
+    <string name="bridge_balance">מאוזן</string>
+    <string name="bridge_discover">גילוי</string>
+    <string name="bridge_limit">משך מרבי (min)</string>
+    <string name="bridge_all_albums">הורדת כל האלבומים</string>
 </resources>

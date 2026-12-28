@@ -2586,4 +2586,28 @@
         <item quantity="one">%1$d gün</item>
         <item quantity="other">%1$d gün</item>
     </plurals>
+    <string name="bridge_wave">Dalgam</string>
+    <string name="bridge_mixing">Miks</string>
+    <string name="bridge_wave_summary">Favoriler ve keşifler</string>
+    <string name="bridge_wave_empty">Birkaç şarkıyı beğen veya tekrar dinle</string>
+    <string name="bridge_familiar">Tanıdık</string>
+    <string name="bridge_balance">Dengeli</string>
+    <string name="bridge_discover">Keşfet</string>
+    <string name="bridge_limit">Azami süre (dk)</string>
+    <string name="bridge_name">Köprü</string>
+    <string name="bridge_like_download">İndirilen şarkıları beğen</string>
+    <string name="bridge_delete_unlike">Beğeniyi kaldırınca uygulamadaki indirmeyi sil</string>
+    <string name="bridge_export_mp3">Müzik klasörüne MP3 olarak da kaydet</string>
+    <string name="bridge_mp3">MP3 olarak kaydet</string>
+    <string name="bridge_mp3_artist">Tüm parçalar · MP3</string>
+    <string name="bridge_all_albums">Tüm albümleri indir</string>
+    <string name="bridge_preparing">Parçalar toplanıyor…</string>
+    <string name="bridge_queued">Kuyrukta · %1$d</string>
+    <string name="bridge_partial">Kullanılamayan albümler · %1$d</string>
+    <string name="bridge_mp3_fail">MP3 aktarılamadı · %1$s</string>
+    <string name="bridge_mp3_saved">Kaydedildi Music/Metrolist</string>
+    <string name="bridge_confirm">%1$d parça indirilsin mi?</string>
+    <string name="bridge_dj">DJ geçişi · Beta</string>
+    <string name="bridge_dj_hint">Benzer tempolu indirilen parçaların ritmini eşleştir</string>
+    <string name="bridge_notes">Dalgam · Tüm albümleri indir · MP3 olarak kaydet · DJ geçişi · Gemini · Gemma</string>
 </resources>

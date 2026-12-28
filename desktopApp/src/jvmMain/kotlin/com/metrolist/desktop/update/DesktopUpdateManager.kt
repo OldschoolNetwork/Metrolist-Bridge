@@ -15,9 +15,8 @@ import com.metrolist.shared.update.ReleaseVersion
 import com.metrolist.shared.update.checkNightly
 import com.metrolist.shared.update.followsNightlyUpdates
 import com.metrolist.shared.utils.OsUtil
-import com.sun.jna.platform.win32.Advapi32Util
-import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.CancellationException
+import com.metrolist.shared.update.BRIDGE_REPOSITORY
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,10 +38,10 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 object DesktopUpdateManager {
-    private const val API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist"
+    private const val API_BASE = "https://api.github.com/repos/$BRIDGE_REPOSITORY"
     internal const val RELEASES_URL = "$API_BASE/releases?per_page=50"
     private const val REGISTRY_PATH = "Software\\Metrolist\\Desktop"
-    private const val MAX_MANAGER_BYTES = 128L * 1024 * 1024
+    private const val MAX_MANAGER_BYTES = 512L * 1024 * 1024
 
     private val client = sharedOkHttpClient
     private val json = Json { ignoreUnknownKeys = true }
@@ -60,6 +59,7 @@ object DesktopUpdateManager {
     suspend fun checkForRecovery(): Result<RecoveryRelease?> =
         withContext(Dispatchers.IO) {
             runCatching {
+                if (BRIDGE_REPOSITORY.isEmpty()) return@runCatching null
                 val releasesJson = getReleaseJson(RELEASES_URL)
                 // A crash offers the nightly even on the stable channel, since it may already carry the fix.
                 (findUpdate(releasesJson, BuildConfig.APP_VERSION) ?: newNightly(parseReleases(releasesJson), confirm = false))
@@ -76,6 +76,7 @@ object DesktopUpdateManager {
     suspend fun check(): Result<List<GitHubDesktopRelease>> =
         withContext(Dispatchers.IO) {
             runCatching {
+                if (BRIDGE_REPOSITORY.isEmpty()) return@runCatching emptyList<GitHubDesktopRelease>()
                 Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
                 val releases = parseReleases(getReleaseJson(RELEASES_URL))
                 currentCoroutineContext().ensureActive()
@@ -88,11 +89,12 @@ object DesktopUpdateManager {
     suspend fun cachedReleases(): List<GitHubDesktopRelease> =
         withContext(Dispatchers.IO) {
             runCatching {
-                if (Settings.shared.updateCacheSource != "desktop-github-releases-metrolist-v1") {
+                if (BRIDGE_REPOSITORY.isEmpty()) return@runCatching emptyList<GitHubDesktopRelease>()
+                if (Settings.shared.updateCacheSource != "desktop-github-releases-bridge-v1") {
                     Settings.shared.cachedUpdateReleasesJson = ""
                     Settings.shared.lastUpdateCheckTimestamp = 0L
                     Settings.shared.lastUpdateCheckAttemptTimestamp = 0L
-                    Settings.shared.updateCacheSource = "desktop-github-releases-metrolist-v1"
+                    Settings.shared.updateCacheSource = "desktop-github-releases-bridge-v1"
                 }
                 parseReleases(Settings.shared.cachedUpdateReleasesJson)
             }.getOrDefault(emptyList())
@@ -144,6 +146,7 @@ object DesktopUpdateManager {
         withContext(Dispatchers.IO) {
             mutableDownloadProgress.value = null
             runCatching {
+                check(BRIDGE_REPOSITORY.isNotEmpty())
                 val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }.root
                 val release = getRelease("$API_BASE/releases/tags/v$version")
                 val errorMsg = getString(Res.string.update_not_published_stable)
@@ -155,12 +158,14 @@ object DesktopUpdateManager {
                     }
                 check(asset.state == "uploaded") { "The update manager is not ready" }
                 check(asset.size in 1..MAX_MANAGER_BYTES) { "The update manager has an invalid size" }
+                check(isNewerDesktopVersion(version, BuildConfig.APP_VERSION))
+                check(asset.downloadUrl == "https://github.com/$BRIDGE_REPOSITORY/releases/download/v$version/$expectedName")
                 val expectedDigest = parseGitHubSHA256(asset.digest)
 
                 val managerDirectory = root.resolve("manager")
                 Files.createDirectories(managerDirectory)
-                val partial = managerDirectory.resolve("MetrolistManager.new.exe")
-                val destination = managerDirectory.resolve("MetrolistManager.exe")
+                val partial = managerDirectory.resolve("MetrolistBridge.part")
+                val destination = managerDirectory.resolve("MetrolistBridgeSetup.exe")
                 Files.deleteIfExists(partial)
                 try {
                     download(asset, partial, expectedDigest)
@@ -178,9 +183,6 @@ object DesktopUpdateManager {
                 withContext(NonCancellable) {
                     ProcessBuilder(
                         destination.toString(),
-                        "update",
-                        "--pid",
-                        ProcessHandle.current().pid().toString(),
                     ).directory(managerDirectory.toFile()).start()
                     onLaunched()
                 }
@@ -239,38 +241,11 @@ object DesktopUpdateManager {
     private fun installationRoot(): DesktopInstallation? =
         runCatching {
             if (!OsUtil.isWindows) return null
-            if (!Advapi32Util.registryKeyExists(WinReg.HKEY_CURRENT_USER, REGISTRY_PATH)) return null
-            val root =
-                Path.of(
-                    Advapi32Util.registryGetStringValue(
-                        WinReg.HKEY_CURRENT_USER,
-                        REGISTRY_PATH,
-                        "InstallLocation",
-                    ),
-                )
-            val registeredVersion =
-                Advapi32Util.registryGetStringValue(
-                    WinReg.HKEY_CURRENT_USER,
-                    REGISTRY_PATH,
-                    "Version",
-                )
-            val marker = json.decodeFromString<DesktopInstallMarker>(Files.readString(root.resolve("manager/install.json")))
-            check(marker.schema == 1 && marker.appId == "com.metrolist.desktop" && marker.version == registeredVersion) {
-                "Metrolist installation metadata is invalid"
-            }
-            check(Files.isRegularFile(root.resolve("app/Metrolist.exe"))) { "Metrolist installation is incomplete" }
-            check(
-                isRunningRegisteredDesktop(
-                    root,
-                    ProcessHandle
-                        .current()
-                        .info()
-                        .command()
-                        .orElse(null),
-                ),
-            ) {
-                "The running application is not the registered installation"
-            }
+            val root = Path.of(System.getenv("LOCALAPPDATA"), "Programs", "Metrolist Bridge")
+            val command = ProcessHandle.current().info().command().orElse(null) ?: return null
+            if (!Files.isSameFile(root.resolve("Metrolist.exe"), Path.of(command))) return null
+            if (!Files.isRegularFile(root.resolve("UninstallBridge.exe"))) return null
+            val registeredVersion = BuildConfig.APP_VERSION
             DesktopInstallation(root, registeredVersion)
         }.getOrNull()
 }
@@ -313,10 +288,11 @@ data class GitHubDesktopRelease(
         get() = assets.singleOrNull { it.name == "metrolist-installer-windows-x64-$version.exe" }
     val url: String get() =
         nightlyAsset?.takeIf { isNightly }?.downloadUrl
-            ?: "https://github.com/MetrolistGroup/Metrolist/releases/tag/$tagName"
+            ?: "https://github.com/$BRIDGE_REPOSITORY/releases/tag/$tagName"
 
     internal fun canInstall(registeredInstallation: Boolean): Boolean =
-        registeredInstallation && !draft && !prerelease && ReleaseVersion.parse(version)?.prerelease?.isEmpty() == true
+        registeredInstallation && !draft && !prerelease && ReleaseVersion.parse(version)?.prerelease?.firstOrNull() == "bridge" &&
+            installer?.digest != null
 }
 
 @Serializable

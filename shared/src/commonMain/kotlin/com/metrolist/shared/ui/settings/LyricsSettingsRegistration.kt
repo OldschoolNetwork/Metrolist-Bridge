@@ -11,6 +11,7 @@
 
 package com.metrolist.shared.ui.settings
 
+import com.metrolist.shared.api.lyrics.LocalGemma
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.roundToInt
 
-private fun isDirectLyricsTranslationProvider(provider: String): Boolean = provider == "DeepL (keyless)" || provider == "Google Translate"
+private fun isDirectLyricsTranslationProvider(provider: String): Boolean = provider == "DeepL (keyless)" || provider == "Google Translate" || provider == LocalGemma.ID
 
 @Composable
 internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettingsHost) {
@@ -170,6 +171,16 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 choices = lyricsAnimationChoices,
                 selectedChoiceId = settings.lyricsAnimationStyle,
             ) { settings.lyricsAnimationStyle = it }
+            inlineSlider(
+                id = "bridgeLyricWeight", title = stringResource(Res.string.bridge_weight),
+                valueLabel = settings.bridgeLyricWeight.roundToInt().toString(),
+                value = settings.bridgeLyricWeight, defaultValue = 700f, range = 200f..900f, steps = 6,
+            ) { settings.bridgeLyricWeight = it.roundToInt().toFloat() }
+            inlineSlider(
+                id = "bridgeLetterSpacing", title = stringResource(Res.string.bridge_tracking),
+                valueLabel = ((settings.bridgeLetterSpacing * 10).roundToInt() / 10f).toString(),
+                value = settings.bridgeLetterSpacing, defaultValue = -0.5f, range = -1f..3f, steps = 15,
+            ) { settings.bridgeLetterSpacing = it }
             inlineSlider(
                 id = "lyricsTextSize",
                 title = stringResource(Res.string.lyrics_text_size),
@@ -388,6 +399,11 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                         if (isDirectLyricsTranslationProvider(selected.id)) settings.lyricsAiTranslationMode = "Literal"
                         onSettingValueChanged()
                     }
+                }
+            }
+            if (provider == LocalGemma.ID) {
+                group("gemma", LocalGemma.ID) {
+                    custom(id = "gemmaModel", title = LocalGemma.ID) { LocalGemma.controls?.invoke() }
                 }
             }
             if (!directProvider) {

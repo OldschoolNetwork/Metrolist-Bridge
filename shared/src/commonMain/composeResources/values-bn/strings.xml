@@ -482,4 +482,13 @@
     <string name="lastfm_service_error">Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।</string>
     <string name="song_cache_location_custom">কাস্টম ফোল্ডার</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার</string>
+    <string name="bridge_wave">আমার ঢেউ</string>
+    <string name="bridge_mixing">মিশ্রণ</string>
+    <string name="bridge_wave_summary">পছন্দ ও নতুন গান</string>
+    <string name="bridge_wave_empty">গান পছন্দ করুন বা আবার শুনুন</string>
+    <string name="bridge_familiar">পরিচিত</string>
+    <string name="bridge_balance">ভারসাম্য</string>
+    <string name="bridge_discover">আবিষ্কার</string>
+    <string name="bridge_limit">সর্বোচ্চ সময় (min)</string>
+    <string name="bridge_all_albums">সব অ্যালবাম ডাউনলোড করুন</string>
 </resources>

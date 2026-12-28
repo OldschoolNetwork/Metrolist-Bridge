@@ -23,7 +23,9 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 
 object AndroidDeviceConnect {
-    val manager = DeviceConnectManager(localDeviceType = DeviceConnectDeviceType.ANDROID_PHONE)
+    val manager = DeviceConnectManager(localDeviceType =
+        if (com.metrolist.android.App.instance.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+            DeviceConnectDeviceType.ANDROID_TV else DeviceConnectDeviceType.ANDROID_PHONE)
 
     fun intercept(
         command: DcPlaybackCommand,

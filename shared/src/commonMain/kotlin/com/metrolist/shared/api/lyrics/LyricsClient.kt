@@ -85,8 +85,10 @@ class LyricsClient(
             }
 
             LyricsProvider.LYPRIO -> {
-                val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
-                lyprio.getLyrics(title, artist, duration, album, videoId)
+                lyprioLyricsProvider?.getLyrics(title, artist, duration, album, videoId)
+                    ?: LyricsProvider.lyprioFallbacks.firstNotNullOfOrNull { source ->
+                        fetchLyrics(title, artist, duration, album, videoId, source, isVideoContext, singleAttempt = true)
+                    }
             }
 
             LyricsProvider.BETTERLYRICS -> {
@@ -184,8 +186,10 @@ class LyricsClient(
     ): List<LyricsWithProvider> =
         withContext(QuietHttpFailures) {
             if (provider == LyricsProvider.LYPRIO) {
-                val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
-                lyprio.getLyricsResults(title, artist, duration, album, videoId).map { LyricsWithProvider(it, "Lyprio") }
+                lyprioLyricsProvider?.getLyricsResults(title, artist, duration, album, videoId)?.map { LyricsWithProvider(it, "Lyprio") }
+                    ?: LyricsProvider.lyprioFallbacks.mapNotNull { source ->
+                        fetchLyrics(title, artist, duration, album, videoId, source, isVideoContext, singleAttempt = true)
+                    }
             } else {
                 listOfNotNull(fetchLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
             }

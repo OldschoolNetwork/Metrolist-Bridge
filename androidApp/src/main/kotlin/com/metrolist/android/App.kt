@@ -5,6 +5,13 @@
 
 package com.metrolist.android
 
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.api.musicvideo.MusicTrackResult
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import com.metrolist.shared.api.BridgeBrowse
+import music.bridge.Route
+import music.bridge.tunnel.TunnelEngine
 import android.app.Application
 import android.app.UiModeManager
 import android.app.WallpaperManager
@@ -176,6 +183,11 @@ class App :
         AndroidContextProvider.applicationContext = applicationContext
         val processName = currentProcessName()
         if (processName == packageName) {
+            CoroutineScope(Dispatchers.Main.immediate).launch {
+                TunnelEngine.status.collect { status ->
+                    if (status != "starting") Route.useInternalProxy(status == "proxy" || status == "vpn")
+                }
+            }
             Settings.shared.hasCanvasToggle = true
             recovery.run { initializeMainProcess() }
             return
@@ -295,6 +307,7 @@ class App :
         checkAndroidDatabaseVersion(this)
         LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
         LastFM.renderedPageLoader = LastFmGalleryBrowser::load
+        com.metrolist.shared.ui.player.StageStatus.available.value = true
         playbackNetworkMonitor.start()
         AppLocale.sync(this)
         legacyInstallMigration = LegacyInstallMigration(this)
@@ -314,10 +327,36 @@ class App :
             Timber.plant(Timber.DebugTree())
         }
 
+        music.bridge.BridgeCatalog.install()
+        GemmaOffline.install(this)
+        com.metrolist.shared.ui.wrapped.BridgeHighlights.cue = { path ->
+            com.metrolist.android.playback.wrappedHighlight(this, path)
+        }
+        BridgeBrowse.useLogin = { Route.publicArtistOrAlbumLogin(it, true) }
+        BridgeBrowse.catalogStatus = { call, id, sections, error ->
+            when {
+                error != null -> Route.catalogError(call, error)
+                sections != null -> Route.catalogEnd(call, sections)
+                else -> Route.catalogStart(call, id)
+            }
+        }
         val koinStart = SystemClock.elapsedRealtime()
         startKoin {
             androidContext(this@App)
             modules(coreModule, sharedModule, appModule)
+        }
+        val previewLimit = Semaphore(2)
+        com.metrolist.shared.state.SongMetadataState.trackArtwork = { song ->
+            kotlinx.coroutines.delay(240L)
+            previewLimit.withPermit {
+                try {
+                    val result = get<MusicVideoResolver>().resolveMusicTrack(song)
+                    (result as? MusicTrackResult.Found)?.song?.takeUnless { SongLikeState.isDisliked(it.id) }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    null
+                }
+            }
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
         CarLights.start(
@@ -434,12 +473,22 @@ class App :
 
     internal fun restoreDeviceConnectIfEnabled() {
         val canUseLocalNetwork = AndroidDeviceConnect.canUseLocalNetwork(this)
+        if (onboardingManager.isComplete && canUseLocalNetwork && Settings.shared.deviceConnectEnabled) {
+            com.metrolist.android.deviceconnect.TvReceiverService.update(this, true)
+        }
         get<CoroutineScope>().launch {
             AndroidDeviceConnect.manager.restoreIfEnabled(applicationContext, canUseLocalNetwork)
         }
     }
 
     private fun startDatabaseDependentServices() {
+        if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
+            get<CoroutineScope>().launch(Dispatchers.Main) {
+                androidx.compose.runtime.snapshotFlow { Settings.shared.deviceConnectEnabled }.collect { enabled ->
+                    com.metrolist.android.deviceconnect.TvReceiverService.update(this@App, enabled)
+                }
+            }
+        }
         get<CoroutineScope>().launch(Dispatchers.IO) {
             SongLikeState.recoverDatabaseLikes(get<MusicDatabase>())
         }
@@ -496,6 +545,20 @@ class App :
                 startupMaintenanceDue(Settings.shared.androidLastTrackedPlaylistSync, now, TRACKED_PLAYLIST_SYNC_INTERVAL_MS)
             ) {
                 if (get<SongDownloadManager>().syncTrackedPlaylists()) Settings.shared.androidLastTrackedPlaylistSync = now
+            }
+        }
+        get<CoroutineScope>().launch {
+            SongLikeState.explicitUnlikes.collect { removed ->
+                if (Settings.shared.bridgeDeleteOnUnlike) {
+                    removed.filterNot { it.isLocal || SongLikeState.isLiked(it.id) }.forEach { song ->
+                        try {
+                            get<SongDownloadManager>().removeDownload(song)
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            Timber.tag(TAG).w("Could not remove unliked download")
+                        }
+                    }
+                }
             }
         }
         get<CoroutineScope>().launch {

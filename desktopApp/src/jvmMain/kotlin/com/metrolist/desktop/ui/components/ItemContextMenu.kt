@@ -100,6 +100,12 @@ import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.add_to_queue
+import com.metrolist.shared.generated.resources.bridge_mp3
+import com.metrolist.shared.generated.resources.bridge_mp3_album
+import com.metrolist.shared.generated.resources.bridge_mp3_fail
+import com.metrolist.shared.generated.resources.bridge_mp3_list
+import com.metrolist.shared.generated.resources.bridge_mp3_saved
+import com.metrolist.shared.generated.resources.bridge_queued
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete_downloaded_audio
 import com.metrolist.shared.generated.resources.delete_playlist
@@ -200,6 +206,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -271,6 +278,39 @@ private class MenuQueueAdditionCoordinator {
             }
         }
     }
+}
+
+@Composable
+private fun localMp3Actions(
+    songs: List<SongItem>,
+    title: StringResource,
+    onDismiss: () -> Unit,
+): List<PlayerMenuAction> {
+    if (songs.isEmpty() || songs.any { LibraryState.downloadStates[it.id] != DownloadState.DOWNLOADED }) return emptyList()
+    val exports = DownloadManager.mp3Exports
+    val action =
+        PlayerMenuAction(
+            MetrolistIcons.Outlined.Download,
+            stringResource(title),
+            exports.folder.absolutePath,
+        ) {
+            val ids = songs.mapTo(hashSetOf(), SongItem::id)
+            val entries = DownloadManager.downloadedFiles.value.filter { it.songId in ids }
+            onDismiss()
+            exports.enqueue(entries)
+            AppState.scope.launch {
+                AppState.snackbarHostState.showSnackbar(getString(Res.string.bridge_queued, entries.size))
+                val result = exports.progress.first { it.pending == 0 }
+                val message =
+                    when {
+                        result.failedTitle != null -> getString(Res.string.bridge_mp3_fail, result.failedTitle)
+                        result.saved > 0 -> getString(Res.string.bridge_mp3_saved)
+                        else -> return@launch
+                    }
+                AppState.snackbarHostState.showSnackbar(message)
+            }
+        }
+    return listOf(action)
 }
 
 @Composable
@@ -381,7 +421,7 @@ fun SongContextMenu(
                         }
                     }
                 },
-            additionalActions = additionalActions,
+            additionalActions = additionalActions + localMp3Actions(listOf(song), Res.string.bridge_mp3, onDismiss),
         )
     }
 }
@@ -426,7 +466,7 @@ fun AlbumContextMenu(
             onDownload = { withMediaSongs(album, songs, DownloadManager::downloadAll) },
             onHideFromLibrary = onHideFromLibrary,
             onGoToArtist = ArtistState::fetchArtistData,
-            additionalActions = additionalActions,
+            additionalActions = additionalActions + localMp3Actions(songs, Res.string.bridge_mp3_album, onDismiss),
         )
     }
 }
@@ -624,7 +664,7 @@ fun PlaylistContextMenu(
             onSelect = onSelect,
             onRename = onRename,
             onDelete = onDelete,
-            additionalActions = additionalActions,
+            additionalActions = additionalActions + localMp3Actions(downloadActionSongs, Res.string.bridge_mp3_list, onDismiss),
         )
     }
     PopupContent(removal.pendingIds) { ids ->

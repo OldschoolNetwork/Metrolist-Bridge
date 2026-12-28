@@ -264,7 +264,7 @@ fun SongListItem(
     enabled: Boolean = !song.isUnavailable,
 ) {
     val effectiveSong = SongMetadataState.displayed(song)
-    val hasArtwork = song.thumbnail != null && (isCurrent || showThumbnail || leadingContent != null || index == null)
+    val hasArtwork = effectiveSong.thumbnail != null && (isCurrent || showThumbnail || leadingContent != null || index == null)
     val colors = animateCurrentSongColors(isCurrent)
     val contentColor = colors.content
     val subtitleColor = colors.subtitle
@@ -346,7 +346,7 @@ fun SongListItem(
                     contentAlignment = Alignment.Center,
                 ) {
                     AsyncImage(
-                        url = song.previewThumbnailUrl,
+                        url = effectiveSong.previewThumbnailUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
@@ -561,9 +561,9 @@ fun YTGridItem(
             ) {
                 if (item is PlaylistItem) {
                     PlaylistCoverImage(item, Modifier.fillMaxSize())
-                } else if (item.thumbnail != null) {
+                } else if (item.thumbnail != null || displayedSong?.thumbnail != null) {
                     AsyncImage(
-                        url = if (squareArtwork) item.thumbnail else item.displayThumbnailUrl,
+                        url = displayedSong?.thumbnail ?: if (squareArtwork) item.thumbnail else item.displayThumbnailUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
@@ -838,9 +838,9 @@ fun YTListItem(
             ) {
                 if (item is PlaylistItem) {
                     PlaylistCoverImage(item, Modifier.fillMaxSize())
-                } else if (item.thumbnail != null) {
+                } else if (item.thumbnail != null || displayedSong?.thumbnail != null) {
                     AsyncImage(
-                        url = item.displayThumbnailUrl,
+                        url = displayedSong?.thumbnail ?: item.displayThumbnailUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
@@ -1020,34 +1020,61 @@ private fun SuffixedSubtitle(
     modifier: Modifier,
     artistLine: @Composable () -> Unit,
 ) {
+    if (fullSuffix.isEmpty() && compactSuffix.isEmpty()) {
+        Box(modifier) { artistLine() }
+        return
+    }
+    if (fullSuffix == compactSuffix) {
+        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f, fill = false)) { artistLine() }
+            Text(
+                text = " • $fullSuffix",
+                style = style,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     Layout(
         modifier = modifier,
         content = {
             artistLine()
-            for (suffix in listOf(fullSuffix, compactSuffix)) {
-                Text(
-                    if (suffix.isEmpty()) "" else " • $suffix",
-                    style = style,
-                    color = color,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                if (fullSuffix.isEmpty()) "" else " • $fullSuffix",
+                style = style,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                if (compactSuffix.isEmpty()) "" else " • $compactSuffix",
+                style = style,
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val full = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
-        // Lookahead and the final measure pass can select different suffixes, so both must be measured.
         val compact = measurables[2].measure(loose)
         val artistWidth = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
-        val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else compact
+        val fullFits = artistWidth.toLong() + full.width <= constraints.maxWidth
+        val suffix = if (fullFits) full else compact
         val artist = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - suffix.width).coerceAtLeast(0)))
         val width = constraints.constrainWidth(artist.width + suffix.width)
         val height = constraints.constrainHeight(maxOf(artist.height, suffix.height))
+        // The final width can select either suffix, so give both a lookahead position.
+        val placeBoth = isLookingAhead
         layout(width, height) {
             artist.placeRelative(0, (height - artist.height) / 2)
-            suffix.placeRelative(artist.width, (height - suffix.height) / 2)
+            if (placeBoth || fullFits) full.placeRelative(artist.width, (height - full.height) / 2)
+            if (placeBoth || !fullFits) compact.placeRelative(artist.width, (height - compact.height) / 2)
         }
     }
 }

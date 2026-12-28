@@ -305,6 +305,14 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 title = stringResource(Res.string.settings_home_sections),
                 description = stringResource(Res.string.settings_home_sections_description),
             ) {
+                if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
+                    switch(
+                        id = "bridgeWaveEnabled",
+                        title = stringResource(Res.string.bridge_wave),
+                        description = stringResource(Res.string.bridge_wave_toggle),
+                        checked = settings.bridgeWaveEnabled,
+                    ) { settings.bridgeWaveEnabled = it }
+                }
                 host.homeSections.forEach { section ->
                     switch(
                         id = "homeSection:${section.id}",

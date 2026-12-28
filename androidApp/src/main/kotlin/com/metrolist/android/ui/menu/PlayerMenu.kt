@@ -173,6 +173,7 @@ fun PlayerMenu(
     val downloadManager: SongDownloadManager = koinInject()
     val audioCacheManager: AudioCacheManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val bridgeMp3Actions = currentSong?.toSongItem()?.let { bridgeActions(it, onDismiss) { emptyList() } + com.metrolist.android.ui.screens.feedbackActions(it, onDismiss) }.orEmpty()
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
@@ -528,6 +529,7 @@ fun PlayerMenu(
                                                     },
                                                 ),
                                             )
+                                            addAll(bridgeMp3Actions)
                                             dislikeMenuAction(
                                                 isDisliked,
                                                 onDismiss,

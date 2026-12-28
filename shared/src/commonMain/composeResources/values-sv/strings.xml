@@ -1652,4 +1652,13 @@
     <string name="settings_player_layout_summary">Ändra placeringen av omslag och uppspelningskontroller</string>
     <string name="settings_filter_q_summary">Q styr bredden eller resonansen hos det valda filtret</string>
     <string name="settings_reset_to_default">Reset to default</string>
+    <string name="bridge_wave">Min våg</string>
+    <string name="bridge_mixing">Mixar</string>
+    <string name="bridge_wave_summary">Favoriter och nya fynd</string>
+    <string name="bridge_wave_empty">Gilla låtar eller lyssna igen</string>
+    <string name="bridge_familiar">Bekanta</string>
+    <string name="bridge_balance">Balans</string>
+    <string name="bridge_discover">Upptäck</string>
+    <string name="bridge_limit">Maxlängd (min)</string>
+    <string name="bridge_all_albums">Ladda ned alla album</string>
 </resources>

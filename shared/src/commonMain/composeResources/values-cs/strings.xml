@@ -2900,4 +2900,13 @@
     <string name="updates_install_status_incompatible">Tento soubor APK není kompatibilní s tímto zařízením.</string>
     <string name="updates_install_status_invalid">Stažený soubor APK je neplatný nebo poškozený.</string>
     <string name="updates_install_status_storage">Nedostatek úložiště pro instalaci aktualizace.</string>
+    <string name="bridge_wave">Moje vlna</string>
+    <string name="bridge_mixing">Mixování</string>
+    <string name="bridge_wave_summary">Oblíbené a nové skladby</string>
+    <string name="bridge_wave_empty">Označte oblíbené skladby nebo je přehrajte znovu</string>
+    <string name="bridge_familiar">Známé</string>
+    <string name="bridge_balance">Vyvážené</string>
+    <string name="bridge_discover">Objevy</string>
+    <string name="bridge_limit">Max. délka (min)</string>
+    <string name="bridge_all_albums">Stáhnout všechna alba</string>
 </resources>

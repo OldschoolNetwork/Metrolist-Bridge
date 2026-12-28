@@ -870,4 +870,13 @@
     <string name="listen_together_entry_subtitle">నిజ సమయంలో మీ స్నేహితులతో కలిసి పాటల వినండి.</string>
     <string name="listen_together_description">నిజ సమయంలో మీ స్నేహితులతో కలిసి పాటల వినండి. హోస్ట్ చేయడానికి గది చేసుకోండి, లేదా ఉన్న గదిలోకి కోడ్ తో జోడించండి</string>
     <string name="listen_together_host_card_title">గది ని హోస్ట్ చేయండి</string>
+    <string name="bridge_wave">నా తరంగం</string>
+    <string name="bridge_mixing">మిక్సింగ్</string>
+    <string name="bridge_wave_summary">ఇష్టమైనవి మరియు కొత్త పాటలు</string>
+    <string name="bridge_wave_empty">పాటలను లైక్ చేయండి లేదా మళ్లీ వినండి</string>
+    <string name="bridge_familiar">తెలిసినవి</string>
+    <string name="bridge_balance">సమతుల్యం</string>
+    <string name="bridge_discover">కనుగొనండి</string>
+    <string name="bridge_limit">గరిష్ఠ వ్యవధి (min)</string>
+    <string name="bridge_all_albums">అన్ని ఆల్బమ్‌లను డౌన్‌లోడ్ చేయండి</string>
 </resources>

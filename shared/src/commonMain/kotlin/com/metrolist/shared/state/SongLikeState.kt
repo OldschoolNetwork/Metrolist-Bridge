@@ -111,6 +111,8 @@ object SongLikeState {
     private var customOrderUpdates = emptyMap<String, List<SongItem>?>()
     private var pendingWrite = CompletableDeferred(Unit)
     private val snapshotWriter = SongLikeSnapshotWriter(scope, ::persistSnapshot)
+    private val unlikeEvents = MutableSharedFlow<List<SongItem>>(extraBufferCapacity = 64)
+    val explicitUnlikes = unlikeEvents.asSharedFlow()
     val newLikes = _newLikes.asSharedFlow()
     val likedSongsFlow: StateFlow<List<SongItem>> = _likedSongsFlow.asStateFlow()
 
@@ -620,7 +622,7 @@ object SongLikeState {
             updateLikedSongs(currentList)
             saveLikedSongs()
             syncLike(song.id, liked)
-            if (liked) _newLikes.tryEmit(likedSong)
+            if (liked) _newLikes.tryEmit(likedSong) else unlikeEvents.tryEmit(listOf(song))
             return liked
         }
 
@@ -682,6 +684,7 @@ object SongLikeState {
             if (removed.isEmpty()) return 0
             updateLikedSongs(_likedSongsFlow.value.filterNot { it.id in ids })
             saveLikedSongs()
+            unlikeEvents.tryEmit(removed)
             queueVotes(removed.associate { it.id to SongVote.INDIFFERENT })
             removed.size
         }
@@ -691,6 +694,7 @@ object SongLikeState {
             activateOrderAccount()
             if (song.id.isBlank()) return false
             if (isDisliked(song.id)) return false
+            if (isLiked(song.id)) unlikeEvents.tryEmit(listOf(song))
 
             updateLikedSongs(_likedSongsFlow.value.filterNot { it.id == song.id })
             saveLikedSongs()

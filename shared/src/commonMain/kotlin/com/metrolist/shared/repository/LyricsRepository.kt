@@ -1,5 +1,6 @@
 package com.metrolist.shared.repository
 
+import com.metrolist.shared.api.lyrics.LocalGemma
 import com.metrolist.shared.api.lyrics.AiModelCatalog
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
@@ -333,11 +334,20 @@ class LyricsRepository(
         videoId: String,
         preferredProviders: List<LyricsProvider> = configuredLyricsProviders(),
         isVideoContext: Boolean = false,
-    ): LyricsWithProviderModel? =
-        cachedLyricsResult(
-            databaseDao?.cachedLyrics(videoId),
+    ): LyricsWithProviderModel? {
+        val row = databaseDao?.cachedLyrics(videoId)
+        return downloadedLyrics(row) ?: cachedLyricsResult(
+            row,
             preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList(),
         )
+    }
+
+    // The completed download row pins the source and its aligned translation in one DB record.
+    private suspend fun downloadedLyrics(row: LyricsEntity?): LyricsWithProviderModel? {
+        if (row == null || row.userLyrics != null || row.lyrics.isBlank() || row.translatedLyrics.isBlank() ||
+            row.provider == LyricsEntity.LYRICS_NOT_FOUND || databaseDao?.isSongDownloaded(row.id)?.firstOrNull() != true) return null
+        return LyricsWithProviderModel(row.lyrics, row.provider, isUserSelected = row.isUserSelected || row.isLegacyProtected)
+    }
 
     private fun cachedLyricsResult(
         entity: LyricsEntity?,
@@ -396,6 +406,7 @@ class LyricsRepository(
                     cached
                 }
             }
+        if (!skipCache) downloadedLyrics(cachedLyrics)?.let { return it }
         if (!skipCache && cachedMissExpiry(cachedLyrics, lookupKey) != null) return null
         val cachedResult = cachedLyricsResult(cachedLyrics, providers)
         if (!skipCache && cachedResult != null &&
@@ -761,6 +772,7 @@ class LyricsRepository(
         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
         getUserLyrics(videoId)?.let { return LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) }
+        if (!skipCache) downloadedLyrics(databaseDao?.cachedLyrics(videoId))?.let { return it }
         val providers = (configuredLyricsProviders() + LyricsProvider.SIMPMUSIC).filter { it in VIDEO_SPECIFIC_LYRICS_PROVIDERS }
         val cached =
             databaseDao
@@ -906,6 +918,7 @@ class LyricsRepository(
         onDictionaryPreparation: suspend () -> Unit = {},
         onTranslationProgress: suspend (LyricsTranslationProgress) -> Unit = {},
         onTranslationFailure: suspend (LyricsTranslationFailure) -> Unit = {},
+        regenerate: Boolean = false,
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
         val targetLanguage = lyricsTranslationTargetLanguage()
@@ -936,7 +949,10 @@ class LyricsRepository(
                     null
                 }
             }
-        if (nonEmpty.isEmpty()) return enriched
+        if (nonEmpty.isEmpty()) {
+            if (regenerate) onTranslationFailure(LyricsTranslationFailure.EMPTY_RESPONSE)
+            return enriched
+        }
 
         val sourceLines = nonEmpty.map { (_, entry) -> translationSourceLine(entry) }
         val dictionaryDetectionText = romanizationDetectionText(entries)
@@ -972,6 +988,11 @@ class LyricsRepository(
         val skipLanguageDetection = forceAiTranslation || Settings.shared.lyricsAiActivationMode != "Automatic"
         val remoteTranslationAllowed = allowRemoteTranslation && (isOnline() || isLoopbackAiEndpoint())
         val aiTranslationEnabled = Settings.shared.lyricsAiTranslationEnabled
+        if (forceAiTranslation && allowRemoteTranslation && (!aiTranslationEnabled || targetLanguage.isBlank() ||
+            (regenerate && !remoteTranslationAllowed))) {
+            onTranslationFailure(if (!remoteTranslationAllowed) LyricsTranslationFailure.NETWORK else LyricsTranslationFailure.REQUEST_FAILED)
+            return entries
+        }
         val aiTranslationAvailable = aiTranslationEnabled && (hasAiTranslationCredentials() || forceAiTranslation)
         if (aiTranslationAvailable && remoteTranslationAllowed && targetLanguage.isNotBlank() &&
             (forceAiTranslation || Settings.shared.lyricsAiActivationMode != "Manual")
@@ -982,7 +1003,7 @@ class LyricsRepository(
 
         if (Settings.shared.lyricsAiTranslationEnabled && targetLanguage.isNotBlank()) {
             val activationMode = Settings.shared.lyricsAiActivationMode
-            val cachedTranslation =
+            val cachedTranslation = if (regenerate) null else
                 loadCachedTranslation(
                     videoId,
                     targetLanguage,
@@ -997,11 +1018,14 @@ class LyricsRepository(
                 if (cachedTranslation != null) {
                     cachedTranslation.result
                 } else if (!remoteTranslationAllowed || !aiTranslationAvailable || (activationMode == "Manual" && !forceAiTranslation)) {
+                    if (forceAiTranslation && allowRemoteTranslation && !remoteTranslationAllowed) {
+                        onTranslationFailure(LyricsTranslationFailure.NETWORK)
+                    }
                     null
                 } else {
                     val lockKey = "$videoId|$targetLanguage|$translationStyle|$sourceHash|$configKey"
                     lockFor(lockKey).withLock {
-                        val lockedCache =
+                        val lockedCache = if (regenerate) null else
                             loadCachedTranslation(
                                 videoId,
                                 targetLanguage,
@@ -1239,8 +1263,11 @@ class LyricsRepository(
         allowNotNeeded: Boolean,
     ): CachedLyricsTranslation? {
         val entity = databaseDao?.lyrics(videoId)?.firstOrNull() ?: return null
+        // A model or API key change must not make a downloaded translation disappear.
+        // Source hash, language, mode and alignment are still checked below.
+        val pinned = entity.translatedLyrics.isNotBlank() && databaseDao.isSongDownloaded(videoId).firstOrNull() == true
         return readCachedTranslation(
-            entity,
+            if (pinned) entity.copy(translationConfigKey = configKey) else entity,
             targetLanguage,
             translationStyle,
             sourceHash,
@@ -1301,6 +1328,7 @@ class LyricsRepository(
 
     // A model served on this machine stays reachable without a network.
     private fun isLoopbackAiEndpoint(): Boolean {
+        if (Settings.shared.lyricsAiProvider == LocalGemma.ID) return true
         val baseUrl = Settings.shared.lyricsAiCredentials(Settings.shared.lyricsAiProvider).second
         val host = runCatching { Url(baseUrl).host }.getOrNull() ?: return false
         return host == "localhost" || host == "::1" || host == "[::1]" || host.startsWith("127.")
@@ -1408,6 +1436,7 @@ class LyricsRepository(
                 failed("translation", error)
                 return null
             }
+        currentCoroutineContext().ensureActive()
         onTranslationProgress(emptyList())
         if (!detectPerLine) {
             updateTranslationCache(videoId, aiResult, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)

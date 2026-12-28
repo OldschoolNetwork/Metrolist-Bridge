@@ -486,6 +486,9 @@ private fun FullscreenControlsOverlay(
                     Spacer(modifier = Modifier.width(16.dp))
 
                     Column {
+                        uiState.queueTitle?.takeIf { it.startsWith("♫ ") }?.let { title ->
+                            WavePlayerHeading(title, Color.White, Modifier)
+                        }
                         Text(
                             text = currentSong?.title ?: stringResource(Res.string.unknown),
                             style = MaterialTheme.typography.titleLarge,

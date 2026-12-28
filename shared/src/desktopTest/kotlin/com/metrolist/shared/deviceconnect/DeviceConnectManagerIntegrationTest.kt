@@ -1496,6 +1496,20 @@ class DeviceConnectManagerIntegrationTest {
                 }
                 assertEquals(initial.queue, leftPort.state.value.queue)
                 assertFalse(left.remote.isFollowing)
+
+                // Simulate an older peer polling for playback after the user selected this device.
+                repeat(3) {
+                    right.remote.discoverPlayback()
+                    kotlinx.coroutines.delay(150)
+                }
+                assertFalse(left.remote.isActive)
+                assertFalse(right.remote.isActive)
+                assertTrue(leftPort.audioOutputEnabled.value)
+                left.remote.transferTo(RIGHT_ID)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
+                    rightPort.state.first { it.playing }
+                    left.remote.state.first { it.targetId == RIGHT_ID }
+                }
             } finally {
                 release(left, right)
             }

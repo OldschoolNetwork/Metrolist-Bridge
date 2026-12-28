@@ -24,6 +24,8 @@ import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.Locale
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
@@ -261,11 +263,14 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        if (providers.gradleProperty("bridgeTvArm32").orNull == "true") {
+            ndk.abiFilters.add("armeabi-v7a")
+        }
+        applicationId = "com.metrolist.music.bridge"
         minSdk = 24
         targetSdk = 37
-        versionCode = 156
-        versionName = appVersion
+        versionCode = 171
+        versionName = "$appVersion-bridge.17"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -320,7 +325,11 @@ android {
         // IzzyOnDroid ships updates itself and must not carry Sentry or Lyprio credentials.
         create("izzy") {
             initWith(getByName("release"))
-            buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+            isShrinkResources = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["appLabel"] = "Metrolist Bridge"
+            buildConfigField("Boolean", "UPDATER_ENABLED", "true")
             matchingFallbacks += "release"
         }
         debug {
@@ -442,8 +451,36 @@ configurations
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
     }
 
+val tunnelEngineAar = layout.projectDirectory.file("libs/libv2ray.aar")
+val verifyTunnelEngine =
+    tasks.register("verifyTunnelEngine") {
+        inputs.file(tunnelEngineAar)
+        doLast {
+            // GitHub release digest for 2dust/AndroidLibXrayLite v26.12.22.
+            val digest = MessageDigest.getInstance("SHA-256")
+            inputs.files.singleFile.inputStream().buffered().use { stream ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            check(HexFormat.of().formatHex(digest.digest()) == "6dd2e2a0d7a07713790b96109020667594db920153c5a0e924a7dbfa166330e0") {
+                "Unexpected SHA-256 for AndroidLibXrayLite. See assets/musicbridge/NOTICE-Xray.txt"
+            }
+        }
+    }
+
+tasks.named("preBuild").configure { dependsOn(verifyTunnelEngine) }
+
 dependencies {
     implementation(project(":shared"))
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    implementation("com.squareup.okhttp3:okhttp-tls:5.5.1")
+    implementation(files(tunnelEngineAar))
 
     implementation(libs.activity)
     implementation(libs.androidx.exifinterface)
@@ -461,6 +498,9 @@ dependencies {
     implementation(libs.media3.common)
     implementation(libs.media3.exoplayer)
     implementation(project(":opusDecoder"))
+    implementation("de.sciss:jump3r:1.0.5")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
     implementation(libs.media3.inspector)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)

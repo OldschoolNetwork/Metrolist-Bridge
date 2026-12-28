@@ -716,6 +716,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.useRoundedRectPlayButton = it }
                 if (host.platform == SettingsPlatform.DESKTOP) {
                     switch(
+                        id = "desktopPlayButtonLabel",
+                        title = stringResource(Res.string.desktop_play_button_label),
+                        checked = settings.desktopPlayButtonLabel,
+                        enabled = selectedPlayerType != PlayerType.CLASSIC && selectedPlayerType != PlayerType.VINTAGE,
+                    ) { settings.desktopPlayButtonLabel = it }
+                    switch(
                         id = "cropAlbumArt",
                         title = stringResource(Res.string.settings_crop_album_art),
                         description = stringResource(Res.string.settings_crop_album_art_description),

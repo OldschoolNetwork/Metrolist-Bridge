@@ -163,6 +163,8 @@ import com.metrolist.shared.generated.resources.wrapped_share_lastfm_loading
 import com.metrolist.shared.generated.resources.wrapped_share_summary
 import com.metrolist.shared.generated.resources.wrapped_share_sync_failed
 import com.metrolist.shared.generated.resources.wrapped_soundtrack
+import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.wrapped_summary
 import com.metrolist.shared.generated.resources.wrapped_sync_failed
 import com.metrolist.shared.generated.resources.wrapped_time_coverage
@@ -488,7 +490,7 @@ fun WrappedScreen(
     }
 }
 
-private const val WRAPPED_CHAPTER_MILLIS = 10_000
+private const val WRAPPED_CHAPTER_MILLIS = 24_000
 
 /** Height available to each chapter's artwork stage, sized so the headline and stats stay on screen. */
 private val LocalWrappedStage = staticCompositionLocalOf { 340.dp }
@@ -693,7 +695,7 @@ private fun WrappedReport(
     val pager = rememberPagerState { chapters.size }
     val chapterSongs = remember(snapshot, chapters) { wrappedChapterSongs(snapshot, chapters) }
     val soundtrack = rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout)
-    var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
+    var soundtrackStarted by remember { mutableStateOf(false) }
     // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
     LaunchedEffect(soundtrack.available) {
         if (!soundtrackStarted && soundtrack.available) {
@@ -808,6 +810,7 @@ private fun WrappedReport(
             onHomeCardRetired(retiredMessage)
         }
     }
+    var slidesPaused by rememberSaveable { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     val scrolls = remember { WrappedChapter.entries.associateWith { ScrollState(0) } }
     val pageScroll = scrolls.getValue(chapters[pager.settledPage.coerceIn(0, chapters.lastIndex)])
@@ -815,13 +818,13 @@ private fun WrappedReport(
     val reading by remember(pageScroll) { derivedStateOf { pageScroll.isScrollInProgress || pageScroll.value > 0 } }
     val progress = remember { Animatable(0f) }
     var progressChapter by remember { mutableStateOf<WrappedChapter?>(null) }
-    LaunchedEffect(settledChapter, chapters.lastIndex, held && !scrolling, reading, pager.isScrollInProgress, motionEnabled) {
+    LaunchedEffect(settledChapter, chapters.lastIndex, slidesPaused, soundtrack.loading, held && !scrolling, reading, pager.isScrollInProgress, motionEnabled) {
         if (progressChapter != settledChapter) {
             progressChapter = settledChapter
             progress.snapTo(0f)
         }
         // Chapters advance on their own like stories. Holding still pauses one; scrolling through it runs 4x slower.
-        if (!motionEnabled || (held && !scrolling) || pager.isScrollInProgress) return@LaunchedEffect
+        if (slidesPaused || (soundtrack.enabled && soundtrack.loading) || !motionEnabled || (held && !scrolling) || pager.isScrollInProgress) return@LaunchedEffect
         val remaining = ((1f - progress.value) * WRAPPED_CHAPTER_MILLIS * if (reading) 4 else 1).toInt()
         progress.animateTo(1f, tween(remaining, easing = LinearEasing))
         if (pager.settledPage < chapters.lastIndex) moveTo(pager.settledPage + 1)
@@ -916,6 +919,10 @@ private fun WrappedReport(
                     }
                 }
                 WrappedChapterRail(chapters.size, pager.currentPage, { progress.value }, Modifier.weight(1f)) { moveTo(it) }
+                IconButton(onClick = { slidesPaused = !slidesPaused }) {
+                    Icon(if (slidesPaused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Default.Pause,
+                        stringResource(if (slidesPaused) Res.string.play else Res.string.pause), tint = foreground)
+                }
                 WrappedSoundtrackButton(soundtrack, foreground, palette.background)
             }
         }

@@ -359,6 +359,7 @@ fun SettingsScreen(
                 add(SettingsPageId.DEVTOOLS)
                 add(SettingsPageId.PLAYBACK_BENCHMARK)
             }
+            add(SettingsPageId.BRIDGE)
             add(SettingsPageId.ANDROID_AUTO)
         }
 
@@ -503,6 +504,7 @@ fun SettingsScreen(
                             LocalViewModelStoreOwner provides rememberViewModelStoreOwner(page, pageViewModels),
                         ) {
                             when (page) {
+                                SettingsPageId.BRIDGE -> music.bridge.BridgeNetworkSettings(onBack)
                                 SettingsPageId.ANDROID_AUTO -> {
                                     AndroidAutoScreen(onNavigateBack = onBack)
                                 }

@@ -136,6 +136,7 @@ fun AppContentHost(
     LyricsTranslationSnackbar(AppState.snackbarHostState, LyricsState.lyricsTranslationFailures)
     ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
+    DesktopBridgeLinkHost()
     DeviceConnectPairingHost(
         state = deviceConnectState,
         onApprovePairing = DesktopDeviceConnect.manager::approvePairing,

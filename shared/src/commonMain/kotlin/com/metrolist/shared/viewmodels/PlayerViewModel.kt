@@ -213,7 +213,16 @@ class PlayerViewModel(
     private var albumFetchJob: Job? = null
     private var retimeLyricsJob: Job? = null
     private var lyricsOffsetSaveJob: Job? = null
+    private val pendingTranslation = MutableStateFlow<Long?>(null)
+    val translationRequest = pendingTranslation.asStateFlow()
+    private val manualFailure = MutableStateFlow<LyricsTranslationFailure?>(null)
+    val translationError = manualFailure.asStateFlow()
     private var lyricsRequestId = 0L
+        set(value) {
+            field = value
+            pendingTranslation.value = null
+            manualFailure.value = null
+        }
     private var lyricsRequestKey: String? = null
     private var lyricsRequestCacheOnly = false
 
@@ -1588,16 +1597,28 @@ class PlayerViewModel(
             }
     }
 
-    fun setManualLyricsTranslation(enabled: Boolean) {
+    fun cancelManualTranslation() {
+        if (pendingTranslation.value != lyricsRequestId) return
+        lyricsRequestId++
+        lyricsFetchJob?.cancel()
+        _uiState.value = _uiState.value.copy(isLyricsLoading = false, lyricsTranslationProgress = LyricsTranslationProgress())
+    }
+
+    fun setManualLyricsTranslation(enabled: Boolean, regenerate: Boolean = false) {
+        if (enabled && pendingTranslation.value != null) return
         val state = _uiState.value
         val songId = state.currentSong?.id ?: return
-        if (state.lyrics.isEmpty()) return
+        if (state.lyrics.isEmpty()) {
+            if (enabled) translationFailures.trySend(LyricsTranslationFailure.EMPTY_RESPONSE)
+            return
+        }
         lyricsRequestCacheOnly = false
         val requestId = ++lyricsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
+        if (enabled) pendingTranslation.value = requestId
         _uiState.value = state.copy(manualAiTranslationEnabled = enabled, lyricsTranslationProgress = LyricsTranslationProgress())
         lyricsFetchJob =
             viewModelScope.launch {
@@ -1605,11 +1626,19 @@ class PlayerViewModel(
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 try {
-                    val enriched = enrichLyrics(songId, state.lyrics, requestId, forceAiTranslation = enabled)
-                    if (isCurrentLyricsRequest(songId, requestId)) {
+                    val enriched = enrichLyrics(songId, state.lyrics, requestId, forceAiTranslation = enabled, regenerate = regenerate)
+                    if (isCurrentLyricsRequest(songId, requestId) && failedTranslationRequestId != requestId) {
                         _uiState.value = _uiState.value.copy(lyrics = enriched)
                     }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    if (isCurrentLyricsRequest(songId, requestId) && failedTranslationRequestId != requestId) {
+                        manualFailure.value = LyricsTranslationFailure.REQUEST_FAILED
+                        translationFailures.trySend(LyricsTranslationFailure.REQUEST_FAILED)
+                    }
                 } finally {
+                    pendingTranslation.compareAndSet(requestId, null)
                     if (isCurrentLyricsRequest(songId, requestId)) _uiState.value = _uiState.value.copy(isLyricsLoading = false)
                 }
             }
@@ -1929,6 +1958,7 @@ class PlayerViewModel(
         requestId: Long,
         forceAiTranslation: Boolean = false,
         allowRemoteTranslation: Boolean = true,
+        regenerate: Boolean = false,
         onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         try {
@@ -1938,6 +1968,7 @@ class PlayerViewModel(
                 forceAiTranslation,
                 allowRemoteTranslation && failedTranslationRequestId != requestId,
                 onDictionaryPreparation,
+                regenerate = regenerate,
                 onTranslationProgress = { progress ->
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         _uiState.value = _uiState.value.copy(lyricsTranslationProgress = progress)
@@ -1946,8 +1977,10 @@ class PlayerViewModel(
                 onTranslationFailure = { failure ->
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         failedTranslationRequestId = requestId
+                        val manual = pendingTranslation.value == requestId
+                        if (manual) manualFailure.value = failure
                         _uiState.value =
-                            _uiState.value.copy(manualAiTranslationEnabled = false, lyricsTranslationProgress = LyricsTranslationProgress())
+                            _uiState.value.copy(manualAiTranslationEnabled = manual, lyricsTranslationProgress = LyricsTranslationProgress())
                         translationFailures.trySend(failure)
                     }
                 },

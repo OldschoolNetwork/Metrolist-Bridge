@@ -20,6 +20,7 @@ class GlobalPlaybackNetworkMonitor(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val state = DefaultPlaybackNetworkState<Network>()
     private var started = false
+    private var validated = false
     private var httpProxy: String? = null
     private val callback =
         object : ConnectivityManager.NetworkCallback() {
@@ -32,6 +33,7 @@ class GlobalPlaybackNetworkMonitor(
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
+                if (network == state.network) validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                 if (state.capabilities(
                         network,
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
@@ -125,6 +127,7 @@ class GlobalPlaybackNetworkMonitor(
                 state.blocked(network, false)
                 httpProxy = connectivityManager.getLinkProperties(network)?.httpProxy?.toString()
                 connectivityManager.getNetworkCapabilities(network)?.let { capabilities ->
+                    validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                     state.capabilities(
                         network,
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
@@ -151,6 +154,7 @@ class GlobalPlaybackNetworkMonitor(
                             .joinToString("") { byte -> "%02x".format(byte) }
                     "network-$digest"
                 }
+            com.metrolist.android.ui.screens.WaveNetwork.network(state.connected, validated)
             PlaybackNetworkStateAdapter.publish(scope, state.connected, state.isCellular)
         }
 }

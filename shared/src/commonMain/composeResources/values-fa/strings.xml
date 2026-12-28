@@ -594,4 +594,13 @@
     <string name="settings_resume_prompt_summary">پرسش پیش از ادامهٔ صف ذخیره‌شده هنگام شروع برنامه</string>
     <string name="settings_player_layout_summary">تغییر چیدمان جلدها و کنترل‌های پخش</string>
     <string name="settings_filter_q_summary">Q پهنا یا تشدید فیلتر انتخاب‌شده را کنترل می‌کند</string>
+    <string name="bridge_wave">موج من</string>
+    <string name="bridge_mixing">ترکیب</string>
+    <string name="bridge_wave_summary">علاقه‌مندی‌ها و آهنگ‌های تازه</string>
+    <string name="bridge_wave_empty">آهنگ‌ها را بپسندید یا دوباره گوش کنید</string>
+    <string name="bridge_familiar">آشنا</string>
+    <string name="bridge_balance">متعادل</string>
+    <string name="bridge_discover">کشف</string>
+    <string name="bridge_limit">حداکثر مدت (min)</string>
+    <string name="bridge_all_albums">دانلود همه آلبوم‌ها</string>
 </resources>

@@ -5,6 +5,7 @@ package com.metrolist.android.ui
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
+import com.metrolist.shared.generated.resources.playback_error
 import android.content.res.Configuration
 import android.nfc.NfcAdapter
 import android.os.Build
@@ -228,6 +229,7 @@ import com.metrolist.android.ui.screens.settings.ListenTogetherSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlaylistImportScreen
 import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
+import com.metrolist.android.ui.screens.settings.bridgeRelease
 import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
@@ -256,6 +258,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
+import com.metrolist.shared.deviceconnect.BridgeLinks
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
@@ -280,7 +283,8 @@ import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
-import com.metrolist.shared.generated.resources.offline_mode
+import com.metrolist.shared.generated.resources.bridge_offline_banner
+import com.metrolist.android.ui.screens.WaveNetwork
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
@@ -419,6 +423,7 @@ fun MetrolistApp(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val authManager = remember { AuthManager() }
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
+    val offline by WaveNetwork.offline.collectAsState()
     LifecycleStartEffect(Unit) {
         App.instance.playbackNetworkMonitor.refresh()
         onStopOrDispose { }
@@ -483,6 +488,7 @@ fun MetrolistApp(
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
+        AndroidBridgeLinkHost()
         DeviceConnectPairingHost(
             state = deviceConnectState,
             onApprovePairing = AndroidDeviceConnect.manager::approvePairing,
@@ -635,9 +641,7 @@ fun MetrolistApp(
                 }
             }
             if (wasUpdated) {
-                installedReleaseNotes =
-                    AppUpdateManager.pendingReleaseForInstalledVersion()
-                        ?: AppUpdateManager.releaseForInstalledVersion()
+                installedReleaseNotes = bridgeRelease(context)
             }
             if (!BuildConfig.UPDATER_ENABLED || !wasUpdated || installedReleaseNotes != null ||
                 AppUpdateManager.releases.value.isNotEmpty()
@@ -821,7 +825,7 @@ fun MetrolistApp(
         val adaptiveLayout =
             currentAdaptiveLayout(
                 adaptiveFormFactor,
-                forceBottomNavBar = Settings.shared.forceBottomNavBar,
+                forceBottomNavBar = !isAndroidTv && Settings.shared.forceBottomNavBar,
                 slimNavBar = Settings.shared.slimNavBar,
             ).withPointerInput(useDesktopLayout)
         val useDesktopUi = adaptiveLayout.formFactor == AdaptiveFormFactor.DESKTOP
@@ -850,6 +854,7 @@ fun MetrolistApp(
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
+        val showOfflineBanner = offline && shouldShowTopBar
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
         val topAppBarScrollBehavior = appBarScrollBehavior()
         val selectedRailFocusRequester = remember { FocusRequester() }
@@ -931,19 +936,21 @@ fun MetrolistApp(
         val miniPlayerCollapsedBound =
             if (!shouldRenderMiniPlayer) {
                 0.dp
+            } else if (isAndroidTv) {
+                1.dp
             } else {
                 miniPlayerHeight + miniPlayerInsets.bottomOffset
             }
 
         val hiddenMiniPlayerContentInset =
-            if (shouldRenderMiniPlayer) {
+            if (shouldRenderMiniPlayer && !isAndroidTv) {
                 miniPlayerHeight + hiddenMiniPlayerBottomOffset
             } else {
                 navigationBarBottomPadding
             }
         val floatingContentInset = if (useFloatingNavBar && shouldShowNavigationBar) floatingNavBarHeight else 0.dp
         val visibleMiniPlayerContentInset =
-            (if (shouldRenderMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp) + floatingContentInset
+            (if (shouldRenderMiniPlayer && !isAndroidTv) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp) + floatingContentInset
         val miniPlayerContentInset = {
             val animatedInset =
                 if (hasBottomNavigation) {
@@ -997,6 +1004,9 @@ fun MetrolistApp(
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),
             LocalPlaylistAdder provides addToPlaylist,
         ) {
+            if (com.metrolist.shared.ui.player.WaveMenuRequest.open.value) {
+                com.metrolist.android.ui.screens.WaveCard(settingsOnly = true)
+            }
             val appAccountButton: @Composable (Modifier) -> Unit = { buttonModifier ->
                 val accountName = authManager.accountName
                 val accountThumbnail = authManager.accountThumbnail
@@ -1148,6 +1158,13 @@ fun MetrolistApp(
                     val keyboardController = LocalSoftwareKeyboardController.current
                     val hapticManager = rememberMetrolistHaptics()
 
+                    fun expandPlayerFromDpad() {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                        focusPlayPauseOnPlayerExpand = true
+                        playerBottomSheetState.expandSoft()
+                    }
+
                     val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
                         derivedStateOf {
                             playerBottomSheetState.isExpanded || playerBottomSheetState.progress > 0f
@@ -1172,6 +1189,11 @@ fun MetrolistApp(
                     }
 
                     val isPlayerExpanded = playerBottomSheetState.isExpanded
+                    val tvStrip = isAndroidTv && shouldRenderMiniPlayer && !isPlayerExpandedOrExpanding
+                    if (tvStrip) {
+                        TvNowPlaying(currentSong?.title.orEmpty(), currentSong?.thumbnail, isPlaying,
+                            miniPlayerFocusRequester, ::expandPlayerFromDpad)
+                    }
                     var lyricsVisible by remember { mutableStateOf(false) }
                     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
                     val hostView = LocalView.current
@@ -1208,10 +1230,29 @@ fun MetrolistApp(
 
                     LaunchedEffect(incomingIntent) {
                         val intent = incomingIntent ?: return@LaunchedEffect
+                        if (intent.data?.scheme == "metrolist-bridge" && intent.data?.host == "pair") {
+                            intent.data?.getQueryParameter("id")?.let(BridgeLinks::scan)
+                            onIncomingIntentConsumed(intent)
+                            return@LaunchedEffect
+                        }
                         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
                             playerConnection.playFromSearch(
                                 voiceSearchRequest(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras),
                             )
+                            onIncomingIntentConsumed(intent)
+                            return@LaunchedEffect
+                        }
+                        if (com.metrolist.android.ui.screens.OpenAudio.accepts(intent)) {
+                            try {
+                                val local = com.metrolist.android.ui.screens.OpenAudio.read(context, intent)
+                                playerConnection.playQueue(listOf(local), finite = true, shuffleModeEnabled = false)
+                                pendingOpenPlayer = true
+                            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                android.widget.Toast.makeText(context, org.jetbrains.compose.resources.getString(com.metrolist.shared.generated.resources.Res.string.playback_error),
+                                    android.widget.Toast.LENGTH_SHORT).show()
+                            }
                             onIncomingIntentConsumed(intent)
                             return@LaunchedEffect
                         }
@@ -1448,6 +1489,8 @@ fun MetrolistApp(
                                 navigationVisible = shouldShowNavigationBar,
                                 containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                                showTvSignIn = isAndroidTv && !authManager.isLoggedIn,
+                                onTvOpenPlayer = if (isAndroidTv && shouldRenderMiniPlayer) ::expandPlayerFromDpad else null,
                                 floatingNavigation = useFloatingNavBar,
                                 onFloatingNavigationOccupiedHeightChanged = {
                                     floatingNavBarHeight = it
@@ -1464,6 +1507,16 @@ fun MetrolistApp(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
+                                        .padding(top = if (tvStrip) 70.dp else 0.dp)
+                                        .onPreviewKeyEvent { e ->
+                                            if (tvStrip && e.nativeKeyEvent.keyCode == Settings.shared.bridgeTvKey) {
+                                                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
+                                                    Settings.shared.bridgeTvHintSeen = true
+                                                    expandPlayerFromDpad()
+                                                }
+                                                true
+                                            } else false
+                                        }
                                         .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                         .focusProperties {
                                             onEnter = { if (isPlayerExpandedOrExpanding) cancelFocusChange() }
@@ -1471,7 +1524,7 @@ fun MetrolistApp(
                                         .graphicsLayer {
                                             // Cache the static content as a texture during sheet motion to avoid redrawing it each frame.
                                             compositingStrategy =
-                                                if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
+                                                if (!isAndroidTv && playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
                                                     CompositingStrategy.Offscreen
                                                 } else {
                                                     CompositingStrategy.Auto
@@ -1500,7 +1553,7 @@ fun MetrolistApp(
                                                     calculateNavigationContentInset(maxHeight, with(density) { size.height.toDp() })
                                             }
                                         }.then(
-                                            if (activeImport != null) {
+                                            if (activeImport != null || showOfflineBanner) {
                                                 Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                                             } else {
                                                 Modifier
@@ -1508,6 +1561,22 @@ fun MetrolistApp(
                                         ),
                                 ) {
                                     PlaylistImportProgressCard()
+                                    // Reserve the measured banner height for the entire page, including floating bars.
+                                    if (showOfflineBanner) {
+                                        androidx.compose.material3.Surface(
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Icon(MetrolistIcons.Outlined.OfflinePin, null, Modifier.size(18.dp))
+                                                Text(stringResource(Res.string.bridge_offline_banner), style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                    }
                                     Scaffold(
                                         containerColor = Color.Transparent,
                                         contentWindowInsets = WindowInsets(0),
@@ -1540,17 +1609,7 @@ fun MetrolistApp(
                                                                 playbackNetworkState.connected,
                                                     )
                                                 }
-                                                val topBarSubtitle: @Composable () -> Unit = {
-                                                    if (navigationState.topLevelRoute == Screen.Home &&
-                                                        !playbackNetworkState.connected
-                                                    ) {
-                                                        Text(
-                                                            stringResource(Res.string.offline_mode),
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                        )
-                                                    }
-                                                }
+                                                val topBarSubtitle: @Composable () -> Unit = {}
                                                 // The desktop rail already lists these destinations, so the app bar must not repeat them.
                                                 val railScreens =
                                                     if (useDesktopUi) {
@@ -1634,6 +1693,7 @@ fun MetrolistApp(
                                                         appAccountButton(if (useFloatingTopBar) Modifier.floatingBarCircle() else Modifier)
                                                     }
                                                 }
+                                                Column {
                                                 if (useFloatingTopBar) {
                                                     FloatingTopAppBar(
                                                         title = topBarTitle,
@@ -1668,6 +1728,7 @@ fun MetrolistApp(
                                                                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             ),
                                                     )
+                                                }
                                                 }
                                             }
                                         },
@@ -1887,7 +1948,7 @@ fun MetrolistApp(
                                             1f
                                         },
                                     ),
-                            collapsedHeaderHeight = miniPlayerHeight,
+                            collapsedHeaderHeight = if (isAndroidTv) 1.dp else miniPlayerHeight,
                             background = {
                                 if (hasMedia && !playerBottomSheetState.isCollapsed) {
                                     Box(
@@ -1913,10 +1974,10 @@ fun MetrolistApp(
                             isCollapsedContentClickable = false,
                             isExpandable = true,
                             isDraggableWhenCollapsed = true,
-                            preserveContentWhenCollapsed = true,
-                            morphCollapsedContainer = true,
+                            preserveContentWhenCollapsed = !isAndroidTv,
+                            morphCollapsedContainer = !isAndroidTv,
                             collapsedContent = {
-                                if (shouldRenderMiniPlayer) {
+                                if (shouldRenderMiniPlayer && !isAndroidTv) {
                                     MiniPlayer(
                                         useDesktopLayout = useDesktopMiniPlayer,
                                         onExpand = {
@@ -1925,12 +1986,7 @@ fun MetrolistApp(
                                             focusPlayPauseOnPlayerExpand = false
                                             playerBottomSheetState.expandSoft()
                                         },
-                                        onDpadExpand = {
-                                            focusManager.clearFocus(force = true)
-                                            keyboardController?.hide()
-                                            focusPlayPauseOnPlayerExpand = true
-                                            playerBottomSheetState.expandSoft()
-                                        },
+                                        onDpadExpand = ::expandPlayerFromDpad,
                                         bottomSheetState = playerBottomSheetState,
                                         cardFocusRequester = miniPlayerFocusRequester,
                                         modifier =

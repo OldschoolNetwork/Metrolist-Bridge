@@ -433,6 +433,12 @@ class MusicService :
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
     val isReconnecting = MutableStateFlow(false)
     val isPlaybackLoading: StateFlow<Boolean> get() = queueCoordinator.isPlaybackLoading
+    private fun CastMedia.withWaveTitle(): CastMedia {
+        val wave = queueTitle.value?.takeIf { it.startsWith("♫ ") } ?: return this
+        // Expose the station type without sharing a free-form AI prompt with the receiver.
+        return copy(title = title + "  ·  " + wave.substringBefore('\n').take(90))
+    }
+
     val queueTitle: StateFlow<String?> get() = queueCoordinator.queueTitle
 
     internal fun setQueueTitleFromRemote(title: String?) = queueCoordinator.setTitle(title)
@@ -796,11 +802,13 @@ class MusicService :
                 combine(
                     localPlaybackRequired,
                     isPlaybackLoading,
-                    castManager.state,
+                    combine(castManager.state, StageCast.state) { cast, stage ->
+                        cast.isConnected || stage.status != CastConnectionStatus.DISCONNECTED
+                    },
                     AndroidDeviceConnect.manager.state,
                     AndroidListenTogetherManager.playbackRequired,
-                ) { requested, loading, cast, devices, room ->
-                    requested || loading || cast.isConnected || room ||
+                ) { requested, loading, casting, devices, room ->
+                    requested || loading || casting || room ||
                         devices.peers.any { it.state == DeviceConnectManager.PeerState.CONNECTED }
                 }.stateIn(this)
             playbackServiceRequired = playbackRequired
@@ -861,7 +869,11 @@ class MusicService :
 
     private fun observeListenTogetherForegroundDemand() {
         serviceScope.launch {
-            AndroidListenTogetherManager.foregroundRequired.collect { required ->
+            // A live TV presentation still sends video and audio while the song is paused.
+            // Use one foreground claim so ending either session cannot demote the other.
+            combine(AndroidListenTogetherManager.foregroundRequired, StageCast.state) { room, stage ->
+                room || stage.status != CastConnectionStatus.DISCONNECTED
+            }.distinctUntilChanged().collect { required ->
                 listenTogetherForegroundRequired.value = required
                 when (roomForegroundOwner.onDemandChanged(required)) {
                     RoomForegroundAction.PROMOTE -> {
@@ -1014,6 +1026,7 @@ class MusicService :
     }
 
     private fun shouldHoldCastWakeLocks(): Boolean {
+        if (StageCast.state.value.status != CastConnectionStatus.DISCONNECTED) return true
         val state = castManager.state.value
         return state.isConnected && (state.isPlaying || state.isBuffering || player.playbackTransitionPending.value)
     }
@@ -1076,6 +1089,11 @@ class MusicService :
             castManager.showError(CastError.NO_MEDIA)
             return
         }
+        if (Settings.shared.bridgeCastVideo && device.protocol == CastProtocol.GOOGLE_CAST) {
+            StageCast.start(this,serviceScope,device)
+            return
+        }
+        StageCast.stop()
         val sessionId = queueCoordinator.queueSessionId
         val requestId = player.latestQueuePlaybackRequestId
         val playbackInstanceId = player.currentPlaybackInstanceId
@@ -1117,7 +1135,7 @@ class MusicService :
                                 player.queueState.value.let {
                                     it.entries.getOrNull(it.currentIndex)
                                 },
-                            ),
+                            ).withWaveTitle(),
                         positionMs = position,
                         autoplay = playing,
                         volume = volume,
@@ -1158,6 +1176,10 @@ class MusicService :
         }
 
     fun disconnectCast() {
+        if (StageCast.state.value.device != null) {
+            StageCast.stop()
+            return
+        }
         serviceScope.launch {
             val remoteState = castManager.state.value
             castDisconnectSuppression.beginExplicitDisconnect()
@@ -1172,7 +1194,7 @@ class MusicService :
         }
     }
 
-    private fun restoreLocalPlaybackAfterCast(
+    internal fun restoreLocalPlaybackAfterCast(
         positionMs: Long,
         resumePlayback: Boolean,
     ) {
@@ -1497,6 +1519,14 @@ class MusicService :
                     }
                 }
             }
+        }
+        (player as? ExoPlaybackPlayer)?.let { deck ->
+            DjVoice(this, serviceScope, deck, repeatMode,
+                hasMore = { queueCoordinator.playlistPage?.hasMore == true },
+                stopAtEnd = { sleepTimerController.isStopAfterCurrentSong }).start()
+        }
+        serviceScope.launch {
+            StageCast.state.map { it.status }.distinctUntilChanged().collect { updateCastWakeLocks(shouldHoldCastWakeLocks()) }
         }
         transitions.observe(sleepTimerController)
         queueCoordinator.observeAutoLoadMore()
@@ -2011,7 +2041,7 @@ class MusicService :
                                         resource,
                                         player.duration.value,
                                         player.queueState.value.let { it.entries.getOrNull(it.currentIndex) },
-                                    ),
+                                    ).withWaveTitle(),
                                 positionMs = targetPosition,
                                 autoplay = remoteAutoplay,
                                 volume = remoteState.volume,
@@ -3392,6 +3422,7 @@ class MusicService :
     }
 
     override fun onDestroy() {
+        StageCast.stop()
         isDestroying = true
         isRunning = false
         if (::audioManager.isInitialized) audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)

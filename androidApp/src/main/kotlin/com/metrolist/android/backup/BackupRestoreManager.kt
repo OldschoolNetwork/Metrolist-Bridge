@@ -172,8 +172,8 @@ class BackupRestoreManager(
             }
         }
 
-    suspend fun backup(destination: File): Result<Unit> =
-        backup { archive ->
+    suspend fun backup(destination: File, profile: Boolean = false): Result<Unit> =
+        backup(profile) { archive ->
             val liveDatabase = context.getDatabasePath(BACKUP_DATABASE_ENTRY)
             val protectedPaths =
                 listOf(
@@ -193,7 +193,7 @@ class BackupRestoreManager(
             }
         }
 
-    private suspend fun backup(writeArchive: (File) -> Unit): Result<Unit> =
+    private suspend fun backup(profile: Boolean = false, writeArchive: (File) -> Unit): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 DiscordTokenStore.migrateLegacyCredentials(context)
@@ -227,6 +227,13 @@ class BackupRestoreManager(
                             },
                         )
                         zip.closeEntry()
+                        if (profile) {
+                            music.bridge.tunnel.SubscriptionStore(context).exportProfile()?.let { data ->
+                                zip.putNextEntry(ZipEntry("bridge-subscriptions.json"))
+                                zip.write(data)
+                                zip.closeEntry()
+                            }
+                        }
                         zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
                         snapshot.inputStream().buffered().use { it.copyTo(zip, BackupArchiveLimits.DATABASE_BYTES) }
                         zip.closeEntry()
@@ -240,9 +247,9 @@ class BackupRestoreManager(
 
     suspend fun restore(uri: Uri): Result<Unit> = restoreInput { context.contentResolver.openInputStream(uri) }
 
-    suspend fun restore(file: File): Result<Unit> = restoreInput { file.inputStream() }
+    suspend fun restore(file: File, profile: Boolean = false): Result<Unit> = restoreInput(profile) { file.inputStream() }
 
-    private suspend fun restoreInput(openInput: () -> InputStream?): Result<Unit> =
+    private suspend fun restoreInput(profile: Boolean = false, openInput: () -> InputStream?): Result<Unit> =
         withContext(Dispatchers.IO) {
             var restoreStage = RestoreStage.READING_BACKUP
             val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
@@ -262,6 +269,7 @@ class BackupRestoreManager(
                     stagedSettings.delete()
                     stagedLegacySettings.delete()
 
+                    var subscriptions: String? = null
                     var aliasJson: String? = null
                     var foundDb = false
                     var foundSettings = false
@@ -302,6 +310,15 @@ class BackupRestoreManager(
                                             }
                                     }
 
+                                    "bridge-subscriptions.json" -> {
+                                        check(subscriptions == null)
+                                        val data = zip.readLimited(4L * 1024 * 1024)
+                                        extractedBytes += data.size
+                                        if (profile) {
+                                            music.bridge.tunnel.SubscriptionStore(context).decode(data)
+                                            subscriptions = data.decodeToString()
+                                        }
+                                    }
                                     ArtistNameAliases.BACKUP_FILENAME -> {
                                         check(aliasJson == null) { "Backup contains duplicate artist aliases" }
                                         val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
@@ -401,12 +418,16 @@ class BackupRestoreManager(
                     Settings.shared.flush()
                     pendingRestore(context).stage(
                         database = stagedDb.takeIf { foundDb },
-                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings)),
+                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings, subscriptions, profile)),
                     )
                     stagedDb.delete()
                     stagedSettings.delete()
                     stagedLegacySettings.delete()
                     restoreStage = RestoreStage.RESTARTING_APP
+                    // A successful restore terminates the process before the dialog can clean up.
+                    File(context.noBackupFilesDir, "bridge-transfer").listFiles()?.filter {
+                        it.isFile && it.name.startsWith("bridge-") && it.extension == "zip"
+                    }?.forEach { it.delete() }
                     scheduleRestart()
                     withContext(Dispatchers.Main) {
                         Process.killProcess(Process.myPid())
@@ -588,6 +609,8 @@ class BackupRestoreManager(
     private data class PendingRestoreRequest(
         val hasDatabase: Boolean,
         val settings: PortableSettings?,
+        val subscriptions: String? = null,
+        val profile: Boolean = false,
     )
 
     companion object {
@@ -635,6 +658,13 @@ class BackupRestoreManager(
                     Settings.shared.restoreDatabaseLikes(likedSongs, request.settings?.entries?.mapTo(mutableSetOf()) { it.key })
                 }
                 Settings.shared.flush()
+                request.subscriptions?.let {
+                    val store = music.bridge.tunnel.SubscriptionStore(context)
+                    store.write(store.decode(it.encodeToByteArray()))
+                }
+            }
+            if (request.profile && request.hasDatabase && request.settings != null) {
+                com.metrolist.android.onboarding.OnboardingManager(context, false).complete()
             }
         }
     }

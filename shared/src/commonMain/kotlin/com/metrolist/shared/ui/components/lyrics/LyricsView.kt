@@ -262,6 +262,7 @@ fun LyricsView(
     isBuffering: Boolean = false,
     isVisible: Boolean = true,
     isLiquidBackground: Boolean = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
+    interactive: Boolean = true,
 ) {
     val textColor = resolveLyricsTextColor(textColor)
     val translationShimmer = rememberTranslationShimmer(translationProgress.isTranslating && isVisible)
@@ -277,7 +278,7 @@ fun LyricsView(
     val onToggleSelection: (Int) -> Unit = selection::toggle
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(isSelectionMode) { if (isSelectionMode) focusRequester.requestFocus() }
-    if (!isDesktop) NavigationBackHandler(enabled = isSelectionMode, onBack = selection::clear)
+    if (interactive && !isDesktop) NavigationBackHandler(enabled = isSelectionMode, onBack = selection::clear)
     val currentSongKey = songId?.toString()
     val isLrcSynced = remember(lyrics) { LyricsUtils.hasPlaybackTiming(lyrics) }
     var isAutoScrollEnabled by remember(currentSongKey, lyrics) { mutableStateOf(Settings.shared.lyricsAutoScroll) }

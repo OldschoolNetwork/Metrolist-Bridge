@@ -53,8 +53,14 @@ internal class AudioPositionDiagnostics {
                     } else {
                         diagnosticOutput
                     }
+                val routedOutput =
+                    if (config.encoding == C.ENCODING_PCM_16BIT && !config.isOffload && !config.isTunneling) {
+                        StagePcmOutput(output, config.sampleRate, track.channelCount, config.usePlaybackParameters)
+                    } else {
+                        output
+                    }
                 details = emptyMap()
-                return object : ForwardingAudioOutput(output) {
+                return object : ForwardingAudioOutput(routedOutput) {
                     private var lastSampleNs = Long.MIN_VALUE
                     private val timestamp = AudioTimestamp()
 

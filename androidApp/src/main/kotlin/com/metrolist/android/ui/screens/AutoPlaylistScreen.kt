@@ -10,6 +10,7 @@
 
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.generated.resources.bridge_device
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -218,6 +219,11 @@ fun AutoPlaylistScreen(
     onAlbumClick: ((String) -> Unit)? = null,
     onOpenDownloadQueue: () -> Unit = {},
 ) {
+    if (type == "wave-hidden") {
+        WaveFeedbackScreen(onBackClick)
+        return
+    }
+    if (type == "device" && !deviceMusicPermission(onBackClick)) return
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
     val audioCacheManager: AudioCacheManager = koinInject()
@@ -242,6 +248,7 @@ fun AutoPlaylistScreen(
             "downloaded" to stringResource(Res.string.filter_downloaded),
             "top100" to stringResource(Res.string.my_top_100),
             "cached" to stringResource(Res.string.cached_playlist),
+            "device" to stringResource(Res.string.bridge_device),
             "uploaded" to stringResource(Res.string.uploaded_playlist_name),
             "podcasts" to stringResource(Res.string.podcasts),
             "SE" to stringResource(Res.string.episodes_for_later),
@@ -250,7 +257,7 @@ fun AutoPlaylistScreen(
 
     fun autoPlaylistTitle(type: String) = playlistTitles[type] ?: songsTitle
 
-    var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var songs by remember(currentType) { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var pendingUploads by remember { mutableIntStateOf(0) }
     val isUploading = pendingUploads > 0
@@ -347,10 +354,33 @@ fun AutoPlaylistScreen(
             .distinctUntilChanged()
     }.collectAsState(initial = emptySet())
 
-    LaunchedEffect(currentType) {
-        if (currentType == "liked") {
-            SongLikeState.likedSongsFlow.collect { likes ->
-                songs = BlockedContent.filterSongs(likes)
+    // One publisher for the screen, including partial pages while the remote
+    // catalogue is loading. A late empty snapshot must not overwrite those pages.
+    val likedAccount = Settings.shared.likedSongsOrderAccount
+    LaunchedEffect(currentType, database, likedAccount) {
+        if (currentType != "liked") return@LaunchedEffect
+        var hadSongs = false
+        SongLikeState.likedSongsDisplay.collectLatest { display ->
+            val visible = display.songs
+            if (visible.isNotEmpty()) {
+                hadSongs = true
+                isLoading = false
+            }
+            if (visible.isNotEmpty() || hadSongs) {
+                songs = BlockedContent.filterSongs(visible)
+            } else {
+                // Rehydrate only IDs still marked liked for this account.
+                // Do not import stale likes or modify the library on a read.
+                val savedIds = Settings.shared.likedSongIds
+                val stored = withContext(Dispatchers.IO) {
+                    val ids = savedIds.split(',').filter(String::isNotBlank).distinct()
+                    val records = database.dao().getSongsByIds(ids).associateBy { it.id }
+                    ids.filterNot(SongLikeState::isDisliked).mapNotNull { records[it]?.toSongItem() }
+                }
+                if (Settings.shared.likedSongsOrderAccount == likedAccount && Settings.shared.likedSongIds == savedIds) {
+                    songs = BlockedContent.filterSongs(stored)
+                    if (stored.isNotEmpty()) isLoading = false
+                }
             }
         }
     }
@@ -563,13 +593,17 @@ fun AutoPlaylistScreen(
         collectionQuery = ""
         collectionEntries = emptyList()
         when (currentType) {
+            "device" -> songs = deviceMusic(context)
             "liked" -> {
-                songs = BlockedContent.filterSongs(SongLikeState.likedSongs.value)
-                isLoading = false
-
-                if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
-                    SongLikeState.refreshLikesFromRemote(force = false)
+                isLoading = songs.isEmpty() && SongLikeState.likedSongsForDisplay.isEmpty()
+                try {
+                    if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
+                        SongLikeState.refreshLikesFromRemote(force = false)
+                    }
+                } finally {
+                    isLoading = false
                 }
+                return@LaunchedEffect
             }
 
             "downloaded" -> {
@@ -688,6 +722,15 @@ fun AutoPlaylistScreen(
 
     val selectionBar: @Composable () -> Unit = {
         SongSelectionControls(
+            extraActions = { close ->
+                val snapshot = selectedSongs.toList()
+                if (snapshot.none { !it.isLocal }) emptyList() else
+                    com.metrolist.android.ui.menu.bridgeActions(
+                        com.metrolist.shared.model.PlaylistItem(id = "auto:selection_" + snapshot.hashCode(),
+                            title = snapshot.size.toString() + " · MP3", thumbnail = null),
+                        close,
+                    ) { snapshot }
+            },
             selectedCount = selectedSongs.size,
             selectedSongs = selectedSongs,
             onPlay = {

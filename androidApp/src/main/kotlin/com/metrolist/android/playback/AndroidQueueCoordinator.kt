@@ -113,6 +113,7 @@ internal class AndroidQueueCoordinator(
 
     @Volatile private var pendingRadioBootstrapSeedId: String? = null
     private var autoLoadMoreJob: Job? = null
+    private var djOrderJob: Job? = null
     private val _playlistPage = MutableStateFlow<PlaylistPage?>(null)
     val playlistPageState = _playlistPage.asStateFlow()
     var playlistPage: PlaylistPage?
@@ -360,6 +361,9 @@ internal class AndroidQueueCoordinator(
             pendingRestorePosition.clear()
             Settings.shared.pendingContinuePlayback = false
         }
+        djOrderJob?.cancel()
+        djOrderJob = null
+        LyricCues.clear()
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob = null
         pendingRadioBootstrapSeedId = null
@@ -492,6 +496,21 @@ internal class AndroidQueueCoordinator(
             )
             if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
             _shuffleModeEnabled.value = player.isShuffleEnabled
+        }
+        if (!fromRemote && !startVideo && !radioQueue) {
+            val session = queueSessionId
+            djOrderJob = scope.launch {
+                watchDjQueue(
+                    player,
+                    wave = queueTitle?.startsWith("♫ ") == true,
+                    canChange = {
+                        queueSessionId == session && transitions.crossfadeState.value == null &&
+                            !AndroidListenTogetherManager.isGuestPlaybackLocked &&
+                            !AndroidDeviceConnect.manager.remote.isFollowing && !castState().isConnected
+                    },
+                    onSave = onSave,
+                )
+            }
         }
     }
 

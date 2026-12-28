@@ -11,10 +11,17 @@
 
 package com.metrolist.shared.ui.settings
 
+import com.metrolist.shared.generated.resources.bridge_dj
+import com.metrolist.shared.generated.resources.bridge_dj_hint
+import com.metrolist.shared.generated.resources.bridge_like_download
+import com.metrolist.shared.generated.resources.bridge_delete_unlike
+import com.metrolist.shared.generated.resources.bridge_export_mp3
+import com.metrolist.shared.generated.resources.bridge_embed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.player.DjMixStatus
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.ResumeOnOpenMode
@@ -60,6 +67,11 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
     ) {
         if (host.platform != SettingsPlatform.IOS) {
             group("cast", stringResource(Res.string.settings_cast_title)) {
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch("bridgeCastVideo", stringResource(Res.string.bridge_stage),
+                        description = stringResource(Res.string.bridge_stage_help), checked = settings.bridgeCastVideo,
+                        enabled = settings.castEnabled) { settings.bridgeCastVideo = it }
+                }
                 switch(
                     id = "castEnabled",
                     title = stringResource(Res.string.settings_cast_title),
@@ -255,6 +267,18 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     description = stringResource(Res.string.settings_equalizer_overview),
                 )
             }
+        }
+        group("transitions", stringResource(Res.string.crossfade)) {
+            if (host.platform == SettingsPlatform.ANDROID) {
+                switch("bridgeDjVoice", stringResource(Res.string.bridge_dj_voice),
+                    description = stringResource(Res.string.bridge_voice_help), checked = settings.bridgeDjVoice) {
+                    settings.bridgeDjVoice = it
+                }
+                switch("bridgeDjOrder", stringResource(Res.string.bridge_dj_order),
+                    description = stringResource(Res.string.bridge_order_help), checked = settings.bridgeDjOrder) {
+                    settings.bridgeDjOrder = it
+                }
+            }
             switch(
                 id = "crossfadeEnabled",
                 title = stringResource(Res.string.crossfade),
@@ -264,6 +288,36 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.crossfadeEnabled = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
+            if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
+                switch(
+                    id = "bridgeDjFade",
+                    title = stringResource(Res.string.bridge_dj),
+                    description = listOf(DjMixStatus.lastMix(), stringResource(Res.string.bridge_dj_hint)).filter { it.isNotBlank() }.joinToString("\n"),
+                    checked = settings.bridgeDjFade,
+                    enabled = settings.crossfadeEnabled,
+                ) { settings.bridgeDjFade = it }
+                if (host.platform == SettingsPlatform.ANDROID && settings.bridgeDjFade) {
+                    switch(
+                        id = "bridgeDjRhythmicFx",
+                        title = stringResource(Res.string.bridge_dj_rhythmic_fx),
+                        checked = settings.bridgeDjRhythmicFx,
+                        enabled = settings.crossfadeEnabled,
+                    ) { settings.bridgeDjRhythmicFx = it }
+                    switch(
+                        id = "bridgeDjCloud",
+                        title = stringResource(Res.string.bridge_mix_cloud),
+                        description = stringResource(Res.string.bridge_cloud_notice, settings.bridgeDjProvider),
+                        checked = settings.bridgeDjCloud,
+                        enabled = settings.crossfadeEnabled,
+                    ) { settings.bridgeDjCloud = it }
+                    if (settings.bridgeDjCloud) {
+                        custom(id = "bridgeMixModel", title = stringResource(Res.string.bridge_mix_model)) {
+                            BridgeModelPicker(audio = true)
+                        }
+                    }
+                }
+            }
+
             inlineSlider(
                 id = "crossfadeDuration",
                 title = stringResource(Res.string.crossfade_duration),
@@ -277,7 +331,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 defaultValue = settings.defaultValue(settings::crossfadeDuration),
                 range = 1f..15f,
                 steps = 13,
-                enabled = settings.crossfadeEnabled,
+                enabled = settings.crossfadeEnabled && !(host.platform == SettingsPlatform.ANDROID && settings.bridgeDjFade),
             ) {
                 settings.crossfadeDuration = it.roundToInt().toFloat()
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
@@ -359,6 +413,8 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.remember_shuffle_and_repeat_desc),
                 checked = settings.rememberShuffleAndRepeat,
             ) { settings.rememberShuffleAndRepeat = it }
+        }
+        group("downloads", stringResource(Res.string.downloads)) {
             switch(
                 id = "autoDownloadOnLike",
                 title = stringResource(Res.string.auto_download_on_like),
@@ -369,6 +425,28 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 } else {
                     settings.autoDownloadOnLike = enabled
                 }
+            }
+            if (host.platform == SettingsPlatform.ANDROID) {
+                switch(
+                    id = "bridgeLikeDownloads",
+                    title = stringResource(Res.string.bridge_like_download),
+                    checked = settings.bridgeLikeDownloads,
+                ) { settings.bridgeLikeDownloads = it }
+                switch(
+                    id = "bridgeDeleteOnUnlike",
+                    title = stringResource(Res.string.bridge_delete_unlike),
+                    checked = settings.bridgeDeleteOnUnlike,
+                ) { settings.bridgeDeleteOnUnlike = it }
+                switch(
+                    id = "bridgeExportMp3",
+                    title = stringResource(Res.string.bridge_export_mp3),
+                    checked = settings.bridgeExportMp3,
+                ) { settings.bridgeExportMp3 = it }
+                switch(
+                    id = "bridgeEmbedLyrics",
+                    title = stringResource(Res.string.bridge_embed),
+                    checked = settings.bridgeEmbedLyrics,
+                ) { settings.bridgeEmbedLyrics = it }
             }
             if (host.platform != SettingsPlatform.IOS) {
                 switch(

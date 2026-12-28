@@ -47,7 +47,7 @@ class DeviceConnectRemote(
 
     private fun availableDefaultDevice(): String? =
         defaultDeviceId()?.takeIf {
-            !transferBlocked() && port?.canStartDefaultPlayback == true && it in peers && it != localDeviceId()
+            !preferLocalPlayback && !transferBlocked() && port?.canStartDefaultPlayback == true && it in peers && it != localDeviceId()
         }
 
     val isFollowing: Boolean get() = isActive && state.value.targetId != localDeviceId()
@@ -62,6 +62,9 @@ class DeviceConnectRemote(
     private val wireQueueCache = DcWireQueueCache()
     private var lastClockBroadcastMs = 0L
     private val controllers = mutableSetOf<String>()
+    // Confined to the event queue. A manual handoff wins over late STATE and legacy auto-ATTACH.
+    private val detachedPeers = mutableSetOf<String>()
+    @Volatile private var preferLocalPlayback = false
 
     @Volatile private var port: DeviceConnectPlaybackPort? = null
 
@@ -218,7 +221,19 @@ class DeviceConnectRemote(
 
     fun transferTo(deviceId: String) {
         enqueue {
-            if (deviceId == localDeviceId()) pullBack() else startTransfer(deviceId)
+            preferLocalPlayback = deviceId == localDeviceId()
+            if (preferLocalPlayback) {
+                if (isFollowing) {
+                    pullBack()
+                } else if (isActive) {
+                    detachedPeers += controllers
+                    notifyPeersOfStop()
+                    endSession(pause = false)
+                }
+            } else {
+                detachedPeers -= deviceId
+                startTransfer(deviceId)
+            }
         }
     }
 
@@ -490,7 +505,7 @@ class DeviceConnectRemote(
             return
         }
         if (!isFollowing) {
-            if (isActive || transferBlocked() || port?.snapshot()?.playing != false) return
+            if (peerId in detachedPeers || isActive || transferBlocked() || port?.snapshot()?.playing != false) return
             if (snapshot.sessionId.isBlank()) return
             beginControlling(peerId, snapshot.sessionId, null)
         }
@@ -558,6 +573,7 @@ class DeviceConnectRemote(
     ) {
         if (isFollowing) return if (auto) Unit else sendError(peerId, DcSyncError.NOT_ALLOWED)
         if (transferBlocked()) return if (auto) Unit else sendError(peerId, DcSyncError.NOT_ALLOWED)
+        if (auto && peerId in detachedPeers) return
         if (canonical == null) {
             if (auto && port?.snapshot()?.let { it.playing && it.queue.displayedItems.isNotEmpty() } != true) return
             if (!startTargetSessionFromLocal(peerId)) return
@@ -602,6 +618,7 @@ class DeviceConnectRemote(
         val snapshot = message.snapshot ?: return
         if (isFollowing && peerId == state.value.targetId) {
             if (message.sessionId != state.value.sessionId || snapshot.sessionId != message.sessionId) return
+            detachedPeers += peerId
             receiveTransferBack(snapshot)
             return
         }
@@ -630,6 +647,7 @@ class DeviceConnectRemote(
                 queueStateId = newId(),
             )
         if (!fitsTransport(DcSyncMessageType.STATE, adopted)) return sendError(peerId, DcSyncError.TOO_LARGE)
+        detachedPeers -= peerId
         canonical = adopted
         controllers += peerId
         publishState()
@@ -668,6 +686,7 @@ class DeviceConnectRemote(
             fail(DcSyncError.UNAVAILABLE)
             return
         }
+        detachedPeers += controllers
         controllers -= peerId
         controllers.toList().forEach { send(it, DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = current.sessionId)) }
         endSession(pause = true)
@@ -679,10 +698,14 @@ class DeviceConnectRemote(
     ) {
         if (message.sessionId != state.value.sessionId) return
         if (isFollowing) {
-            if (peerId == state.value.targetId) endSession(pause = true)
+            if (peerId == state.value.targetId) {
+                detachedPeers += peerId
+                endSession(pause = true)
+            }
             return
         }
         if (peerId !in controllers) return
+        detachedPeers += peerId
         controllers -= peerId
         if (message.pause) port?.setPlaying(false)
         if (controllers.isEmpty()) endSession(pause = false) else publishState()

@@ -179,6 +179,7 @@ object AiProviderPresets {
             AiProviderPreset("DeepL", AiProviderGroup.SERVICE),
             AiProviderPreset("DeepL (keyless)", AiProviderGroup.SERVICE),
             AiProviderPreset("Google Translate", AiProviderGroup.SERVICE),
+            AiProviderPreset(LocalGemma.ID, AiProviderGroup.SERVICE, keyless = true),
         )
 
     fun find(id: String): AiProviderPreset? {

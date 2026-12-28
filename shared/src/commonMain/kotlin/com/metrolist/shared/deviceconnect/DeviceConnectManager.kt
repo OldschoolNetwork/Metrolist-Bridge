@@ -122,6 +122,7 @@ class DeviceConnectManager
             val deviceName: String,
             val sas: String = "",
             val requiresApproval: Boolean,
+            val inputCode: Boolean = false,
             val expiresAtEpochMs: Long,
         )
 
@@ -619,7 +620,7 @@ class DeviceConnectManager
                 controller = started
                 started.registerService(
                     info.deviceId,
-                    info.deviceName,
+                    if (accountIdentity?.anonymous == true) "♫ " + info.deviceName else info.deviceName,
                     port,
                     DeviceConnectDeviceType.fromWireName(info.deviceType),
                 )
@@ -1103,7 +1104,7 @@ class DeviceConnectManager
                         refreshAccountIdentity()
                         stateMutex.withLock { peerById.keys.toList() }.forEach(::autoConnect)
                         restartDiscoveryIfPairedDeviceMissing()
-                        remote.discoverPlayback()
+                        // Discovery must not attach a controller to an unrelated local playback session.
                         val now =
                             kotlin.time.Clock.System
                                 .now()
@@ -2112,6 +2113,7 @@ class DeviceConnectManager
                         deviceId = peer.deviceId,
                         deviceName = device.name,
                         sas = if (requiresCodeApproval()) deviceConnectSas(pairSecret ?: return) else "",
+                        inputCode = localRole == DeviceConnectRole.INITIATOR && requiresCodeApproval(),
                         requiresApproval = requiresApproval,
                         expiresAtEpochMs = pairingExpiresAt,
                     )

@@ -9,6 +9,7 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
@@ -52,6 +55,8 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
 import com.metrolist.shared.generated.resources.ai_translation
+import com.metrolist.shared.generated.resources.ai_translation_new_desc
+import com.metrolist.shared.generated.resources.ai_translation_new_title
 import com.metrolist.shared.generated.resources.automatic_mode
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.copy
@@ -72,6 +77,7 @@ import com.metrolist.shared.generated.resources.lyrics_romanization_show_origina
 import com.metrolist.shared.generated.resources.lyrics_romanization_show_original_description
 import com.metrolist.shared.generated.resources.lyrics_show_translations
 import com.metrolist.shared.generated.resources.manual_translate_this_track
+import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
 import com.metrolist.shared.generated.resources.playback_speed
@@ -79,6 +85,7 @@ import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.romanize_track
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.settings_ai_lyrics_translation
 import com.metrolist.shared.generated.resources.select_to_cancel
 import com.metrolist.shared.generated.resources.show_interval_indicator
 import com.metrolist.shared.generated.resources.show_lyrics
@@ -96,6 +103,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
@@ -104,6 +112,7 @@ import com.metrolist.shared.ui.components.lyrics.LyricsEditorScreen
 import com.metrolist.shared.ui.components.playbackMarquee
 import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.CursorContextMenuState
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
 import com.metrolist.shared.ui.menu.LyricsProviderDialog
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
@@ -114,11 +123,14 @@ import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.blockArtistMenuAction
 import com.metrolist.shared.ui.menu.dislikeMenuAction
 import com.metrolist.shared.ui.menu.equalizerMenuAction
+import com.metrolist.shared.ui.menu.queueActions
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.utils.ShareUrls
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
@@ -133,8 +145,8 @@ fun LyricsActionsMenuCard(
 ) {
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var showIntervalIndicator by remember { mutableStateOf(true) }
-    var aiTranslationChecked by remember(LyricsState.manualAiTranslationEnabled) { mutableStateOf(LyricsState.manualAiTranslationEnabled) }
-    var showTranslationsChecked by remember { mutableStateOf(Settings.shared.lyricsShowTranslations) }
+    val aiTranslationChecked = LyricsState.manualAiTranslationEnabled
+    val currentTrack = PlayerState.currentTrack
 
     var showEditDialog by remember { mutableStateOf(false) }
     var editText by remember { mutableStateOf("") }
@@ -157,7 +169,6 @@ fun LyricsActionsMenuCard(
     var showSearchDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
     PopupVisibility(visible = showSearchDialog) {
-        val currentTrack = PlayerState.currentTrack
         LyricsSearchDialog(
             initialTitle = LyricsState.queryTitle ?: currentTrack?.title.orEmpty(),
             initialArtist =
@@ -285,25 +296,47 @@ fun LyricsActionsMenuCard(
                 onCheckedChange = { showIntervalIndicator = it },
             )
 
-            LyricsToggleRow(
-                icon = MetrolistIcons.Outlined.Translate,
-                title = stringResource(Res.string.ai_translation),
-                subtitle =
-                    if (Settings.shared.lyricsAiActivationMode ==
-                        "Manual"
-                    ) {
-                        stringResource(Res.string.manual_translate_this_track)
-                    } else {
-                        stringResource(Res.string.automatic_mode)
+            if (Settings.shared.lyricsAiTranslationEnabled) {
+                LyricsToggleRow(
+                    icon = MetrolistIcons.Outlined.Translate,
+                    title = stringResource(Res.string.ai_translation),
+                    subtitle = stringResource(
+                        if (Settings.shared.lyricsAiActivationMode == "Manual") {
+                            Res.string.manual_translate_this_track
+                        } else {
+                            Res.string.automatic_mode
+                        },
+                    ),
+                    checked = aiTranslationChecked,
+                    enabled = currentTrack != null && LyricsState.currentLyricsSongId == currentTrack.id &&
+                        LyricsState.currentLyricsEntries.isNotEmpty(),
+                    colorScheme = colorScheme,
+                    onCheckedChange = { enabled ->
+                        if (enabled) Settings.shared.lyricsShowTranslations = true
+                        LyricsState.setManualLyricsTranslation(enabled)
                     },
-                checked = aiTranslationChecked,
-                enabled = Settings.shared.lyricsAiTranslationEnabled,
+                )
+                if (aiTranslationChecked && !LyricsState.translationProgress.isTranslating) {
+                    LyricsActionRow(
+                        icon = MetrolistIcons.Outlined.Cached,
+                        title = stringResource(Res.string.ai_translation_new_title),
+                        subtitle = stringResource(Res.string.ai_translation_new_desc),
+                        colorScheme = colorScheme,
+                    ) {
+                        LyricsState.setManualLyricsTranslation(true, regenerate = true)
+                        onDismiss()
+                    }
+                }
+            }
+            LyricsActionRow(
+                icon = MetrolistIcons.Outlined.Translate,
+                title = stringResource(Res.string.settings_ai_lyrics_translation),
                 colorScheme = colorScheme,
-                onCheckedChange = {
-                    aiTranslationChecked = it
-                    LyricsState.setManualLyricsTranslation(it)
-                },
-            )
+            ) {
+                onDismiss()
+                UiState.selectedSettingsPage = SettingsPageId.LYRICS_AI_TRANSLATION
+                UiState.showSettings = true
+            }
 
             if (LyricsState.currentLyricsEntries.any {
                     !it.translatedText.isNullOrBlank() ||
@@ -313,10 +346,9 @@ fun LyricsActionsMenuCard(
                 LyricsToggleRow(
                     icon = MetrolistIcons.Outlined.Translate,
                     title = stringResource(Res.string.lyrics_show_translations),
-                    checked = showTranslationsChecked,
+                    checked = Settings.shared.lyricsShowTranslations,
                     colorScheme = colorScheme,
                     onCheckedChange = {
-                        showTranslationsChecked = it
                         Settings.shared.lyricsShowTranslations = it
                     },
                 )
@@ -491,6 +523,47 @@ private fun LyricsToggleRow(
 }
 
 @Composable
+internal fun PlayerOverflowButton(
+    menu: CursorContextMenuState,
+    hiddenControls: List<PlayerControlAction>,
+    onShowDetailsDialog: () -> Unit,
+    onShowSleepTimerDialog: (() -> Unit)?,
+    onInteraction: () -> Unit = {},
+    onToggleQueue: (() -> Unit)? = null,
+    onToggleLyrics: (() -> Unit)? = null,
+    onToggleFullscreen: (() -> Unit)? = null,
+) {
+    Box {
+        FilledTonalIconButton(
+            onClick = {
+                onInteraction()
+                menu.openAnchored()
+            },
+            modifier = Modifier.size(36.dp).navigationPopupSource(),
+        ) {
+            Icon(MetrolistIcons.Outlined.MoreVert, stringResource(Res.string.more), Modifier.size(20.dp))
+        }
+        PlayerMenuPanel(
+            expanded = menu.expanded,
+            offset = menu.offset,
+            onDismiss = menu::dismiss,
+            onShowAddToPlaylistDialog = {
+                PlayerState.currentTrack?.let { PlayerState.showAddToPlaylistSong = it }
+            },
+            onShowDetailsDialog = onShowDetailsDialog,
+            onShowSleepTimerDialog = onShowSleepTimerDialog,
+            hiddenControls = hiddenControls,
+            onToggleQueue = onToggleQueue,
+            isQueueActive = UiState.showPersistentPlayerDrawer,
+            onToggleLyrics = onToggleLyrics,
+            isLyricsActive = UiState.showLyricsDrawer,
+            onToggleFullscreen = onToggleFullscreen,
+            isFullscreen = PlayerState.isFullscreen || UiState.isNativeFullscreen,
+        )
+    }
+}
+
+@Composable
 fun PlayerMenuPanel(
     expanded: Boolean = true,
     offset: DpOffset = DpOffset.Zero,
@@ -504,6 +577,7 @@ fun PlayerMenuPanel(
     isLyricsActive: Boolean = false,
     onToggleFullscreen: (() -> Unit)? = null,
     isFullscreen: Boolean = false,
+    hiddenControls: List<PlayerControlAction> = emptyList(),
 ) {
     val currentTrack = PlayerState.currentTrack
     val playback = LocalPlaybackController.current
@@ -598,6 +672,18 @@ fun PlayerMenuPanel(
             ),
         actionGroups =
             listOf(
+                hiddenControls.map { control ->
+                    PlayerMenuAction(
+                        icon = control.icon,
+                        title = control.contentDescription,
+                        description = control.trailingText,
+                        enabled = control.enabled,
+                        selected = control.checked,
+                    ) {
+                        onDismiss()
+                        control.onClick()
+                    }
+                },
                 listOfNotNull(
                     artistAction,
                     albumNavigationMenuAction(
@@ -606,6 +692,15 @@ fun PlayerMenuPanel(
                         currentTrack?.album?.name,
                     ),
                 ),
+                if (currentTrack != null && !isListenTogetherGuest && !currentTrack.isUnavailable) {
+                    queueActions(
+                        onDismiss = onDismiss,
+                        onPlayNext = { playback.playNext(listOf(currentTrack)) },
+                        onAddToQueue = { playback.addToQueue(listOf(currentTrack)) },
+                    )
+                } else {
+                    emptyList()
+                },
                 listOfNotNull(
                     deleteUploadAction,
                     currentTrack?.let { track ->

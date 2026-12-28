@@ -109,6 +109,14 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
+    override fun remotePlaybackName(): String? {
+        val manager = AndroidDeviceConnect.manager
+        val remote by manager.remote.state.collectAsState()
+        val state by manager.state.collectAsState()
+        return state.peers.firstOrNull { it.id == remote.targetId }?.name?.removePrefix("♫ ")
+    }
+
+    @Composable
     override fun isDeviceConnectActive(): Boolean {
         val state by AndroidDeviceConnect.manager.remote.state
             .collectAsState()
@@ -382,6 +390,7 @@ class AndroidPlayerPlatform(
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
         onShowLyricsOffset: () -> Unit,
+        castAction: PlayerMenuAction?,
     ) {
         val uiState by viewModel.uiState.collectAsState()
         val currentSong = uiState.currentSong ?: return onDismiss()
@@ -457,12 +466,14 @@ class AndroidPlayerPlatform(
                 currentSong.let { song -> viewModel.selectLyricsProviderResult(song.id, result) }
             },
             onShowLyricsOffset = onShowLyricsOffset,
+            castAction = castAction,
             onLyricsChanged = {
                 currentSong.let { song -> viewModel.refreshEditedLyrics(song.id) }
             },
-            onNewAiTranslation = {
-                viewModel.setManualLyricsTranslation(true)
-            },
+            onNewAiTranslation = { viewModel.setManualLyricsTranslation(true, regenerate = true) },
+            translationPending = viewModel.translationRequest.collectAsState().value != null,
+            translationError = viewModel.translationError.collectAsState().value,
+            onCancelTranslation = viewModel::cancelManualTranslation,
         )
     }
 

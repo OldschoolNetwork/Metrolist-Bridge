@@ -34,6 +34,7 @@ fun SongSelectionControls(
     downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
     isGuest: Boolean = false,
     removeLabel: String? = null,
+    extraActions: @Composable (() -> Unit) -> List<PlayerMenuAction> = { emptyList() },
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // Back leaves selection mode first instead of leaving the screen.
@@ -51,6 +52,7 @@ fun SongSelectionControls(
             model =
                 songSelectionMenuModel(
                     songs = selectedSongs,
+                    additionalActions = extraActions(dismiss),
                     onDismiss = dismiss,
                     isGuest = isGuest,
                     downloadState = downloadState,

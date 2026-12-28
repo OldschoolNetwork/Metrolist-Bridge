@@ -1567,9 +1567,16 @@ object PlayerState {
                             resource,
                             failure.playbackPositionMs,
                         ).toMutableSet()
+                // A recovered song may need another URL later. Keep the retry limit for
+                // consecutive failures at the same position, not for the entire song.
+                val nowMs = System.nanoTime() / 1_000_000L
+                val oldBudget = streamRecoveryBudgets[videoId]
+                val progressed = oldBudget?.lastFailurePositionMs?.let {
+                    failure.playbackPositionMs - it >= 30_000L
+                } == true
                 var budget =
-                    (streamRecoveryBudgets[videoId] ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L))
-                        .forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L, category)
+                    (if (progressed || oldBudget == null) PlaybackRecoveryBudget.starting(nowMs) else oldBudget)
+                        .forPlaybackFailure(failure.playbackPositionMs, nowMs, category)
                 var attempts = 0
 
                 while (
@@ -2168,20 +2175,22 @@ object PlayerState {
                 player.playbackSpeed,
                 snapshotFlow {
                     Triple(
-                        crossfadeEnabled to crossfadeDuration,
+                        Triple(crossfadeEnabled, crossfadeDuration, Settings.shared.bridgeDjFade),
                         Settings.shared.crossfadeGapless to repeatMode,
-                        Triple(sleepTimerStopAfterCurrentSong, sleepTimerFadeOut, deviceConnect.isActive),
+                        Triple(sleepTimerStopAfterCurrentSong, sleepTimerFadeOut, deviceConnect.isFollowing),
                     )
                 },
             ) { pos, dur, _, _, _ -> pos to dur }
                 .collectLatest { (pos, dur) ->
                     transitions.queueChanged()
-                    if (dur <= 0L || transitions.isCrossfading || deviceConnect.isActive ||
+                    player.autoMixEnabled = crossfadeEnabled && Settings.shared.bridgeDjFade &&
+                        currentTrack?.isPodcast != true && !isLiveStream && !deviceConnect.isFollowing
+                    if (dur <= 0L || transitions.isCrossfading || deviceConnect.isFollowing ||
                         sleepTimerStopAfterCurrentSong
                     ) {
                         player.setTransitionSampling(
                             player.currentPlaybackInstanceId,
-                            60_000L.takeIf { sleepTimerStopAfterCurrentSong && sleepTimerFadeOut && !deviceConnect.isActive },
+                            60_000L.takeIf { sleepTimerStopAfterCurrentSong && sleepTimerFadeOut && !deviceConnect.isFollowing },
                         )
                         return@collectLatest
                     }
@@ -2207,11 +2216,19 @@ object PlayerState {
                         } else {
                             0L
                         }
-                    player.setTransitionSampling(player.currentPlaybackInstanceId, threshold, threshold + TRANSITION_PREPARATION_LEAD_MS)
-                    if (remaining in 1L..(threshold + TRANSITION_PREPARATION_LEAD_MS) &&
+                    val mixWindowMs =
+                        if (player.autoMixEnabled && !gapless && !next.isPodcast && !next.isLive) {
+                            val shorter = minOf(dur, next.duration?.times(1000L) ?: dur)
+                            minOf(12_000L, (shorter / speed / 4).toLong()).takeIf { it >= 3_000L } ?: 0L
+                        } else {
+                            0L
+                        }
+                    val window = maxOf(threshold, mixWindowMs)
+                    player.setTransitionSampling(player.currentPlaybackInstanceId, window, window + TRANSITION_PREPARATION_LEAD_MS)
+                    if (remaining in 1L..(window + TRANSITION_PREPARATION_LEAD_MS) &&
                         pos > DESKTOP_PRELOAD_MIN_POSITION_MS && repeatMode != RepeatMode.ONE
                     ) {
-                        transitions.nearEnd(next, gapless, threshold)
+                        transitions.nearEnd(next, gapless, threshold, mixWindowMs)
                     }
                 }
         }
@@ -2371,6 +2388,7 @@ object PlayerState {
         radio.syncQueue()
         updateCurrentTrack(queue.currentItem(), startArtworkFetch = true)
 
+        DesktopWave.restore()
         pendingResumePosition = queue.currentItem()?.id?.let { it to state.positionMs.coerceAtLeast(0L) }
         playbackPosition.value = state.positionMs.coerceAtLeast(0L)
         playbackDuration.value = (queue.currentItem()?.duration ?: 0L) * 1000L

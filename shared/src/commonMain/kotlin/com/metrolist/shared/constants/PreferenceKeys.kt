@@ -5,6 +5,10 @@
 
 package com.metrolist.shared.constants
 
+const val BridgeDjVoiceKey = "bridgeDjVoice"
+const val BridgeDjOrderKey = "bridgeDjOrder"
+const val BridgeCastVideoKey = "bridgeCastVideo"
+const val BridgeDjRhythmicFxKey = "bridgeDjRhythmicFx"
 val ListenTogetherEnabledKey = "listenTogetherEnabled"
 val ListenTogetherServerMetadataKey = "listenTogetherServerMetadata"
 val TokenLoginWarningDismissedKey = "tokenLoginWarningDismissed"
@@ -161,6 +165,7 @@ val DevtoolsUnlockedKey = "devtoolsUnlocked"
 val DevtoolsPlaybackClientKey = "devtoolsPlaybackClient"
 val DevtoolsBenchmarkClientsKey = "devtoolsBenchmarkClients"
 val DesktopRenderBackendKey = "desktopRenderBackend"
+val DesktopBridgeProxyKey = "desktopBridgeProxy"
 val PlaybackClientHealthJsonKey = "playbackClientHealthJson"
 val QueuedYouTubeHistoryJsonKey = "queuedYouTubeHistoryJson"
 val DownloadQueueJsonKey = "downloadQueueJson"

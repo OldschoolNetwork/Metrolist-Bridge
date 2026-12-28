@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.bridge_android_tv
 import com.metrolist.shared.generated.resources.device_connect_device_type_and_model
 import com.metrolist.shared.generated.resources.device_connect_device_type_android_auto
 import com.metrolist.shared.generated.resources.device_connect_device_type_android_phone
@@ -34,6 +35,7 @@ fun deviceConnectDeviceMetadata(
     val type =
         stringResource(
             when (deviceType) {
+                DeviceConnectDeviceType.ANDROID_TV -> Res.string.bridge_android_tv
                 DeviceConnectDeviceType.ANDROID_PHONE -> Res.string.device_connect_device_type_android_phone
                 DeviceConnectDeviceType.DESKTOP -> Res.string.device_connect_device_type_desktop
                 DeviceConnectDeviceType.ANDROID_AUTO -> Res.string.device_connect_device_type_android_auto

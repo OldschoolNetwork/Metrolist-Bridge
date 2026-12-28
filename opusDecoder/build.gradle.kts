@@ -147,7 +147,7 @@ val buildOpusJni =
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildOpusJni, BuildOpusJni::outputDirectory)
+        if (!rootProject.file("androidApp/src/main/jniLibs/arm64-v8a/libopusV2JNI.so").exists()) variant.sources.jniLibs?.addGeneratedSourceDirectory(buildOpusJni, BuildOpusJni::outputDirectory)
     }
 }
 

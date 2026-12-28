@@ -14,10 +14,12 @@ import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
+import com.metrolist.shared.playback.ffmpeg.DesktopMixPlan
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.playback.ffmpeg.desktopMixPlan
 import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
 import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
@@ -123,6 +125,7 @@ class MusicPlayer(
     }
 
     private var audioPlayer: AudioPlayer
+    @Volatile var autoMixEnabled = false
     private var nextPlayer: AudioPlayer? = null
     private var primaryVideoId: String? = null
     private var nextVideoId: String? = null
@@ -1196,6 +1199,7 @@ class MusicPlayer(
         expectedCurrentPlaybackInstanceId: Long = currentPlaybackInstanceId,
         expectedCurrentVideoId: String? = primaryVideoId,
         startPaused: Boolean = false,
+        analyzeIntro: Boolean = false,
         shouldCommit: () -> Boolean = { true },
     ): PlaybackPreloadToken? {
         val preloadPlayer =
@@ -1246,7 +1250,7 @@ class MusicPlayer(
                 discardPreparedNext(preloadPlayer, generation)
                 return null
             }
-            if (!preloadPlayer.prebuffer()) {
+            if (!preloadPlayer.prebuffer(analyzeIntro = analyzeIntro)) {
                 discardPreparedNext(preloadPlayer, generation)
                 return null
             }
@@ -1306,6 +1310,28 @@ class MusicPlayer(
             retirePlaybackReporter(it)
         }
         player.close()
+    }
+
+    fun planAutoMix(token: PlaybackPreloadToken, maximumMs: Long): DesktopMixPlan? {
+        val (outgoing, incoming) = synchronized(playerLock) {
+            if (!isPreloadedNextActive(token)) return null
+            audioPlayer to (nextPlayer ?: return null)
+        }
+        return desktopMixPlan(
+            outgoing.mixProfile(intro = false) ?: return null,
+            incoming.mixProfile(intro = true) ?: return null,
+            duration.value,
+            playbackSpeed.value,
+            maximumMs,
+        )
+    }
+
+    fun setNextTempo(token: PlaybackPreloadToken, multiplier: Float) {
+        synchronized(playerLock) {
+            if (isPreloadedNextActive(token)) {
+                nextPlayer?.setPlaybackSpeed((playbackSpeed.value * multiplier).coerceIn(.5f, 2f))
+            }
+        }
     }
 
     fun setNextVolume(level: Float) {
@@ -1780,6 +1806,7 @@ class MusicPlayer(
                 }
             },
         ).also {
+            it.analyzeMix = { autoMixEnabled }
             it.setPlaybackSpeed(_playbackSpeed.value)
             it.setPlaybackPitch(_playbackPitch.value)
             it.setAudioOutputEnabled(audioOutputEnabled)

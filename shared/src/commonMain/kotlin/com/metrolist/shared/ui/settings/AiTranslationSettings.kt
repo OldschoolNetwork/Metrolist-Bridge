@@ -8,6 +8,9 @@
 
 package com.metrolist.shared.ui.settings
 
+import com.metrolist.shared.api.lyrics.LocalGemma
+import com.metrolist.shared.settings.Settings
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +156,7 @@ internal fun AiProviderPicker(
             expanded = open,
             onDismissRequest = { open = false },
             anchorOffset = anchorOffset,
-            options = AiProviderPresets.all,
+            options = AiProviderPresets.all.filter { it.id != LocalGemma.ID || LocalGemma.translate != null },
             selectedOption = selected,
             optionLabel = { lyricsAiProviderLabel(it.id) },
             optionSupportingText = { preset ->
@@ -192,6 +195,7 @@ internal fun AiModelPicker(
     allowBlank: Boolean,
     enabled: Boolean = true,
     freeOnly: Boolean = false,
+    audio: Boolean = false,
     onSelected: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -235,7 +239,16 @@ internal fun AiModelPicker(
                     }
                 }
                 val typed = query.text.toString().trim()
-                val models = (state as? ModelsState.Loaded)?.models.orEmpty()
+                val catalogModels = (state as? ModelsState.Loaded)?.models.orEmpty()
+                val models = if (audio) {
+                    val defaults = if (preset.id == "Gemini") listOf("gemini-flash-lite-latest", "gemini-flash-latest")
+                        else listOf("google/gemini-2.5-flash-lite", "google/gemini-2.5-flash")
+                    (defaults.map { AiModelInfo(it) } + catalogModels.filter {
+                        val id = it.id.lowercase()
+                        ("gemini" in id || "audio" in id) &&
+                            listOf("live", "image", "tts", "embedding", "robotics", "native-audio").none { part -> part in id }
+                    }).distinctBy { it.id }
+                } else catalogModels
                 if (!freeOnly && typed.isNotEmpty() && models.none { it.id == typed }) {
                     item(key = "custom") {
                         AiChoiceRow(false, { pick(typed) }) {
@@ -243,12 +256,17 @@ internal fun AiModelPicker(
                         }
                     }
                 }
-                when (val current = state) {
+                when (state) {
                     ModelsState.Loading -> {
                         items(5) { AiModelSkeleton() }
                     }
 
                     ModelsState.Failed -> {
+                        if (audio) {
+                            items(models.filter { it.id.contains(typed, ignoreCase = true) }, key = { it.id }) { info ->
+                                AiChoiceRow(info.id == model, { pick(info.id) }) { Text(info.id) }
+                            }
+                        }
                         item(key = "failed") {
                             Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                                 Text(
@@ -270,7 +288,7 @@ internal fun AiModelPicker(
 
                     is ModelsState.Loaded -> {
                         val shown =
-                            current.models
+                            models
                                 .filter { model -> !freeOnly || preset.allowsFreeModel(model) }
                                 .filter {
                                     typed.isEmpty() ||
@@ -362,4 +380,94 @@ internal fun formatUsd(value: Double): String {
     val scale = 10.0.pow(digits).roundToLong()
     val scaled = (value * scale).roundToLong()
     return "\$${scaled / scale}.${(scaled % scale).toString().padStart(digits, '0')}"
+}
+
+@Composable
+fun BridgeModelPicker(playlist: Boolean = false, audio: Boolean = false) {
+    val settings = Settings.shared
+    val useLyrics = !audio && (if (playlist) settings.bridgePlaylistProvider else settings.bridgeWaveProvider).isEmpty()
+    val selection = if (audio) settings.bridgeDjProvider to settings.bridgeDjModel else settings.bridgeAiSelection(playlist)
+    val (provider, model) = selection
+    val preset = AiProviderPresets.find(provider) ?: return
+    val (key, endpoint) = settings.bridgeCredentials(provider)
+    var open by remember { mutableStateOf(false) }
+    var editing by remember(provider) { mutableStateOf(false) }
+    fun select(id: String, name: String) {
+        when {
+            audio -> {
+                settings.bridgeDjProvider = id
+                settings.bridgeDjModel = name
+            }
+            playlist -> {
+                settings.bridgePlaylistProvider = id
+                settings.bridgePlaylistModel = name
+            }
+            else -> {
+                settings.bridgeWaveProvider = id
+                settings.bridgeWaveModel = name
+            }
+        }
+    }
+    val follow = stringResource(Res.string.ai_model_same_as_translation)
+    val options = AiProviderPresets.all.filter {
+        if (audio) it.id == "Gemini" || it.id == "OpenRouter"
+        else if (it.id == LocalGemma.ID) LocalGemma.generate != null else it.isAi && !it.editableEndpoint
+    }.map { it.id }
+    Column(Modifier.fillMaxWidth()) {
+        Box {
+            AiPickerRow(stringResource(Res.string.ai_provider),
+                if (useLyrics) follow else lyricsAiProviderLabel(provider),
+                description = if (audio) stringResource(Res.string.bridge_audio_recipient,provider) else null
+            ) { open = true }
+            ExpressiveSelectionMenu(
+                expanded = open, onDismissRequest = { open = false }, anchorOffset = IntOffset.Zero,
+                options = if (audio) options else listOf("") + options,
+                selectedOption = if (useLyrics) "" else provider,
+                optionLabel = { if (it.isEmpty()) follow else lyricsAiProviderLabel(it) },
+                onOptionSelected = { id ->
+                    val name = when {
+                        id.isEmpty() -> ""
+                        audio && id == "OpenRouter" -> "google/gemini-2.5-flash-lite"
+                        audio -> "gemini-flash-lite-latest"
+                        id == settings.lyricsAiProvider -> settings.lyricsAiModel
+                        else -> AiProviderPresets.find(id)?.defaultModel.orEmpty()
+                    }
+                    select(id,name)
+                    open = false
+                },
+            )
+        }
+        if (provider == LocalGemma.ID) {
+            LocalGemma.controls?.invoke()
+        } else if (preset.isAi) {
+            if (provider != "OpenRouter" || settings.lyricsOpenRouterOAuthKey.isBlank()) {
+                AiPickerRow(stringResource(Res.string.ai_api_key_label),
+                    stringResource(if (key.isNotEmpty()) Res.string.configured else if (preset.keyless) Res.string.ai_api_key_optional else Res.string.required)
+                ) { editing = true }
+            }
+            AiModelPicker(
+                title = stringResource(when { audio -> Res.string.bridge_mix_model
+                    playlist -> Res.string.bridge_playlist_model
+                    else -> Res.string.bridge_wave_model }),
+                preset = preset, model = model, apiKey = key, baseUrl = endpoint,
+                allowBlank = false, freeOnly = preset.keyless && key.isBlank(), audio = audio,
+            ) { select(provider,it) }
+        }
+    }
+    if (editing) AiDialog({ editing = false }) {
+        var value by remember { mutableStateOf("") }
+        Column(Modifier.padding(20.dp)) {
+            Text(lyricsAiProviderLabel(provider), style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(value, { value = it.trim() }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                label = { Text(stringResource(Res.string.ai_api_key_label)) })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { editing = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(enabled = value.isNotBlank(), onClick = {
+                    settings.setLyricsAiApiKey(provider,value)
+                    editing = false
+                }) { Text(stringResource(Res.string.save)) }
+            }
+        }
+    }
 }

@@ -47,7 +47,7 @@ fun AlbumMenu(
     val context = LocalContext.current
     val download = rememberMediaDownloadAction(album, onDismiss, onDownload, loadSongs)
     val pin = rememberSpeedDialToggle(album)
-    val model =
+    val originalModel =
         albumMediaMenuModel(
             album = album,
             isFavorite = isFavorite,
@@ -96,6 +96,7 @@ fun AlbumMenu(
             onExport = onExport,
             onGoToArtist = onGoToArtist,
         )
+    val model = originalModel.withBridgeDownloads(album, onDismiss, loadSongs)
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
         MediaMenuSheetContent(model)
     }

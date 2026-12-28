@@ -1,0 +1,4 @@
+<resources>
+    <string name="desktop_play_button_label">Show text on the play and pause button</string>
+    <string name="desktop_playing_on">Playing on %1$s</string>
+</resources>

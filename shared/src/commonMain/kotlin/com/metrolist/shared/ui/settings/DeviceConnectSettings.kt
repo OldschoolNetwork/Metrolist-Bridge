@@ -40,6 +40,8 @@ data class DeviceConnectSettingsHost(
     val onPair: (String) -> Unit,
     val onCancelPairing: (String) -> Unit,
     val onForget: (String) -> Unit,
+    val tvInstaller: (@Composable () -> Unit)? = null,
+    val bridgeProfile: (@Composable () -> Unit)? = null,
 )
 
 @Composable
@@ -60,6 +62,11 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
         icon = MetrolistIcons.Outlined.AccountTree,
         tone = SettingsTone.BLUE,
     ) {
+        host.bridgeProfile?.let { content ->
+            group("bridgeProfile", "") {
+                custom("bridgeLink", stringResource(Res.string.device_connect_title)) { content() }
+            }
+        }
         group("deviceConnectMaster", "") {
             mainSwitch(
                 id = "deviceConnectEnabled",
@@ -194,6 +201,11 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
                 description = if (state.anonymous) stringResource(Res.string.device_connect_signed_out_pairing) else null,
                 enabled = false,
             ) {}
+        }
+        host.tvInstaller?.let { installer ->
+            group("tvInstall", "") {
+                custom("bridgeTvSetup", stringResource(Res.string.device_connect_title)) { installer() }
+            }
         }
     }
 }
