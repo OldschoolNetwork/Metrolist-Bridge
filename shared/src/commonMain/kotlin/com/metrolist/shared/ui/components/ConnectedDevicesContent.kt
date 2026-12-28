@@ -94,7 +94,7 @@ fun ConnectedDevicesContent(
     val activeCast = castState.device.takeIf { Settings.shared.castEnabled && castState.status != CastConnectionStatus.DISCONNECTED }
     val availableCast = devices.filter { Settings.shared.castEnabled && it.id != activeCast?.id }
     val peers = deviceState?.peers.orEmpty().filter { it.state == DeviceConnectManager.PeerState.CONNECTED }
-    val activePeer = peers.firstOrNull { it.id == syncState.targetId && it.id != deviceState?.localDeviceId }
+    val activePeer = peers.firstOrNull { it.id == (syncState.audioSinkId ?: syncState.targetId) && it.id != deviceState?.localDeviceId }
     val availablePeers = peers.filterNot { it.id == activePeer?.id }
     val empty = activeCast == null && activePeer == null && availableCast.isEmpty() && availablePeers.isEmpty()
     val connectingLabel = stringResource(Res.string.scrobble_connecting)

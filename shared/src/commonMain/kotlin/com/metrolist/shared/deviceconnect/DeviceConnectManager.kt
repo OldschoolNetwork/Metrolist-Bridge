@@ -450,7 +450,24 @@ class DeviceConnectManager
                 }
             }
 
-        internal suspend fun sendPlayback(
+        private val incomingMix = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, ByteArray>>(
+        replay = 1, extraBufferCapacity = 4, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
+    val mixedAudio: kotlinx.coroutines.flow.SharedFlow<Pair<String, ByteArray>> = incomingMix
+
+    suspend fun sendMixedAudio(peer: String, sessionId: String, frame: ByteArray): Boolean {
+        val route = remote.state.value
+        if (route.sessionId != sessionId || route.audioSinkId == null) return false
+        if (frame.isEmpty()) {
+            if (!remote.isFollowing || peer != route.targetId) return false
+        } else if (remote.isFollowing || peer != route.audioSinkId || frame.size != 3840) return false
+        val link = stateMutex.withLock {
+            connections.values.firstOrNull { it.device.id == peer && it.supportsPlayback() }
+        } ?: return false
+        return link.sendMix(MixAudioPayload(sessionId, frame.toBase64()))
+    }
+
+    internal suspend fun sendPlayback(
             deviceId: String,
             message: DcSyncMessage,
         ): Boolean {
@@ -1377,7 +1394,7 @@ class DeviceConnectManager
                     }
                 lastInSeq = wire.seq
                 lastReceivedAt = nowMs()
-                if (wire.type != DcMessageTypes.PLAYBACK && wire.type != DcMessageTypes.PING && wire.type != DcMessageTypes.PONG) {
+                if (wire.type != DcMessageTypes.MIX_AUDIO && wire.type != DcMessageTypes.PLAYBACK && wire.type != DcMessageTypes.PING && wire.type != DcMessageTypes.PONG) {
                     logDebug("$logTag ← $safeType (enc, seq=${wire.seq})")
                 }
                 val payload =
@@ -1439,7 +1456,17 @@ class DeviceConnectManager
                         onDeviceInfo(payload)
                     }
 
-                    is PlaybackChunkPayload -> {
+                    is MixAudioPayload -> {
+                    val route = remote.state.value
+                    if (!supportsPlayback() || route.audioSinkId == null || route.sessionId != payload.sessionId) return
+                    val ready = !remote.isFollowing && device.id == route.audioSinkId && payload.frame.isEmpty()
+                    val data = remote.isFollowing && device.id == route.targetId && payload.frame.length == 5120
+                    if (ready || data) {
+                        val samples = if (ready) ByteArray(0) else payload.frame.fromBase64()
+                        if (ready || samples.size == 3840) incomingMix.tryEmit(payload.sessionId to samples)
+                    }
+                }
+                is PlaybackChunkPayload -> {
                         onPlaybackChunk(payload)
                     }
 
@@ -2173,6 +2200,8 @@ class DeviceConnectManager
                             device.id,
                             supportsPlaybackClock = supportsPlaybackClock && payload.supportsPlaybackClock,
                             supportsPlaybackPitch = supportsPlaybackPitch && payload.supportsPlaybackPitch,
+                        receiverScore = if (DeviceConnectDeviceType.fromWireName(payload.deviceType) == DeviceConnectDeviceType.ANDROID_TV)
+                            payload.mixScore else 0,
                         )
                     } else if (connections.values.none { it.device.id == device.id && it.supportsPlayback() }) {
                         playbackPeers.remove(device.id)
@@ -2219,7 +2248,12 @@ class DeviceConnectManager
                 }
             }
 
-            suspend fun sendPlayback(bytes: ByteArray): Boolean {
+            suspend fun sendMix(payload: MixAudioPayload): Boolean {
+            if (!supportsPlayback()) return false
+            return sendPostAuthEncrypted(DcMessageTypes.MIX_AUDIO, payload)
+        }
+
+        suspend fun sendPlayback(bytes: ByteArray): Boolean {
                 if (!supportsPlayback() || !ensureSessionIdentityCurrent()) return false
                 return try {
                     sendMutex.withLock {
@@ -2260,6 +2294,7 @@ class DeviceConnectManager
                 sendPostAuthEncrypted(
                     DcMessageTypes.DEVICE_INFO,
                     info.copy(
+                        mixScore = remote.mixScore,
                         playbackVersion = advertisedPlaybackVersion,
                         supportsPlaybackClock = supportsPlaybackClock,
                         supportsPlaybackPitch = supportsPlaybackPitch,
@@ -2307,7 +2342,7 @@ class DeviceConnectManager
                 val text = DcJson.encodeToString(wire)
                 check(text.encodeToByteArray().size <= DEVICE_CONNECT_MAX_FRAME_BYTES) { "oversized outbound frame" }
                 channel.send(text)
-                if (type != DcMessageTypes.PLAYBACK && type != DcMessageTypes.PING && type != DcMessageTypes.PONG) {
+                if (type != DcMessageTypes.MIX_AUDIO && type != DcMessageTypes.PLAYBACK && type != DcMessageTypes.PING && type != DcMessageTypes.PONG) {
                     logDebug("$logTag → $type (enc, seq=$sentSeq)")
                 }
             }

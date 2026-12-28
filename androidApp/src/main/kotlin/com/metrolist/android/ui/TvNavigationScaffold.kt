@@ -101,6 +101,41 @@ internal fun TvNavigationScaffold(
         if (showSignIn) add(TvAction(stringResource(Res.string.sign_in), MetrolistIcons.Outlined.AccountCircle, Screen.Login))
         add(TvAction(stringResource(Res.string.settings), MetrolistIcons.Outlined.Settings, Screen.Settings))
     }
+    if (visible && com.metrolist.shared.settings.Settings.shared.bridgeTvFloating) {
+        Box(modifier) {
+            Box(Modifier.fillMaxSize().padding(top = 76.dp)) {
+                CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
+            }
+            TvFloatingDock(
+                contentFocus = contentFocusRequester,
+                playerFocus = bottomExitFocusRequester, expand = onOpenPlayer,
+            ) {
+                actions.filter { it.screen != null }.forEachIndexed { index, item ->
+                    val screen = checkNotNull(item.screen)
+                    val chosen = screen == selectedScreen || (index == 0 && items.none { it.key == selectedScreen })
+                    val pill = RoundedCornerShape(50)
+                    val fg = if (chosen) colors.onPrimary else colors.onSurface
+                    Row(
+                        Modifier.then(if (chosen) Modifier.focusRequester(selectedItemFocusRequester) else Modifier)
+                            .focusProperties { down = contentFocusRequester }
+                            .tvFocusHighlight(shape = pill, scale = 1.03f)
+                            .background(if (chosen) colors.primary else androidx.compose.ui.graphics.Color.Transparent, pill)
+                            .then(if (screen == Screen.Search) searchModifier else Modifier)
+                            .clickable { onSelect(screen) }.semantics { selected = chosen }
+                            .padding(horizontal = 13.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (index < items.size) {
+                            Text(item.label, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1)
+                        } else {
+                            Icon(item.icon, item.label, Modifier.size(21.dp), tint = fg)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     val requesters = actions.map { action -> key(action.screen) { remember { FocusRequester() } } }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     var expanded by remember(visible) { mutableStateOf(false) }

@@ -1,5 +1,9 @@
 # Metrolist Bridge 14.1.0-bridge.18
 
+- Floating TV tabs with an integrated mini player, simpler home rows, bounded caches and smaller buffers.
+- Hardware-aware AutoMix. The ARMv7 TV package uses lightweight beat detection or crossfade.
+- Experimental mixed stereo streaming from a faster Android phone to a paired TV when casting an existing queue with AutoMix enabled.
+
 - TV header player and a like action in the menu. Playback source and receiver labels.
 - External display support, a landscape player for system screen mirroring and a compatibility profile for older Chromecast devices.
 

@@ -116,7 +116,7 @@ class AndroidPlayerPlatform(
         val stage by com.metrolist.android.playback.StageCast.state.collectAsState()
         if (stage.isConnected) return stage.device?.name
         com.metrolist.android.playback.TvDisplayRoute.name.value?.let { return it }
-        return state.peers.firstOrNull { it.id == remote.targetId && it.id != state.localDeviceId }?.name?.removePrefix("♫ ")
+        return state.peers.firstOrNull { it.id == (remote.audioSinkId ?: remote.targetId) && it.id != state.localDeviceId }?.name?.removePrefix("♫ ")
     }
 
     @Composable
@@ -124,6 +124,9 @@ class AndroidPlayerPlatform(
         val manager = AndroidDeviceConnect.manager
         val remote by manager.remote.state.collectAsState()
         val state by manager.state.collectAsState()
+        if (remote.audioSinkId != null) {
+            return state.peers.firstOrNull { remote.audioSinkId == state.localDeviceId && it.id == remote.targetId }?.name?.removePrefix("♫ ")
+        }
         if (remote.sessionId == null || remote.targetId != state.localDeviceId) return null
         return remote.controllerIds.firstNotNullOfOrNull { id -> state.peers.firstOrNull { it.id == id }?.name }?.removePrefix("♫ ")
     }

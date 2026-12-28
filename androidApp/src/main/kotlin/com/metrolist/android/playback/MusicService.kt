@@ -768,6 +768,7 @@ class MusicService :
                 playbackPersistenceLifecycle.restore { restorePersistedPlayback() }
                 savePlaybackState()
                 AndroidDeviceConnect.manager.remote.attach(syncPlayback.port)
+        serviceScope.watchMixRoute()
             }
         startPlaybackPersistence()
         startWidgetUpdates()

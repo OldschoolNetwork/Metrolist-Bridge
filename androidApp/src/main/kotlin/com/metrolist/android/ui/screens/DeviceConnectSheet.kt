@@ -180,7 +180,7 @@ fun PlayerDeviceConnectSheet(
                 }
             }
         }
-        val target = state.peers.firstOrNull { it.id == playbackState.targetId }
+        val target = state.peers.firstOrNull { it.id == (playbackState.audioSinkId ?: playbackState.targetId) }
         if (target != null && playerConnection != null) {
             Text(target.name.removePrefix("♫ "), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium)

@@ -383,7 +383,10 @@ class Settings(
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
     var materialYouEnabled by preference(true)
-    var uiEnhancements by preference(true)
+    private var savedEnhancements by preference("uiEnhancements", true)
+    var uiEnhancements: Boolean
+        get() = !tvMemoryProfile && savedEnhancements
+        set(value) { savedEnhancements = value }
     var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
     var autoPureBlack by preference(AutoPureBlackKey, false)
@@ -484,7 +487,7 @@ class Settings(
     var hasCanvasToggle = false
 
     val isCanvasEnabled: Boolean
-        get() = if (hasCanvasToggle) playerCanvasEnabled else enableAnimatedCovers
+        get() = !tvMemoryProfile && (if (hasCanvasToggle) playerCanvasEnabled else enableAnimatedCovers)
 
     val isAnimatedArtworkOrCanvasEnabled: Boolean
         get() = isCanvasEnabled || enableAnimatedCovers
@@ -547,6 +550,7 @@ class Settings(
     var lyricsAnimationStyle by preference("Apple")
     var bridgeLyricWeight by preference(700f)
     var bridgeLetterSpacing by preference(-0.5f)
+    var bridgeTvFloating by preference(true)
     var bridgeTvKey by preference(82)
     var bridgeTvHintSeen by preference(false)
     var lyricsTextSize by preference(36f)
@@ -670,9 +674,21 @@ class Settings(
     var showCachedPlaylist by preference(true)
 
     var songCacheEnabled by preference(false)
-    var maxSongCacheSize by preference(1024)
+    // Device policy is intentionally outside the portable backup. Keep the original
+    // limits when the same profile is sent back to a phone or desktop.
+    var tvMemoryProfile = false
+    var mixDeviceScore = 0
+    val tvCrossfadeOnly get() = tvMemoryProfile && mixDeviceScore < 25
+    val tvLightMix get() = tvMemoryProfile && mixDeviceScore < 60
+    private var savedSongCacheSize by preference("maxSongCacheSize", 1024)
+    var maxSongCacheSize: Int
+        get() = if (tvMemoryProfile) tvCacheLimit(savedSongCacheSize, 128) else savedSongCacheSize
+        set(value) { savedSongCacheSize = value }
     var cacheWholeSongWhilePlaying by preference(CacheWholeSongWhilePlayingKey, false)
-    var maxImageCacheSize by preference(512)
+    private var savedImageCacheSize by preference("maxImageCacheSize", 512)
+    var maxImageCacheSize: Int
+        get() = if (tvMemoryProfile) tvCacheLimit(savedImageCacheSize, 48) else savedImageCacheSize
+        set(value) { savedImageCacheSize = value }
     var audioCacheLocation by preference("INTERNAL")
     var downloadLocation by preference("INTERNAL")
     var customDownloadPath by preference("")
@@ -691,9 +707,15 @@ class Settings(
     var bridgeDjVoice by preference(BridgeDjVoiceKey, false)
     var bridgeDjOrder by preference(BridgeDjOrderKey, false)
     var bridgeCastVideo by preference(BridgeCastVideoKey, true)
-    var bridgeDjFade by preference(false)
+    private var savedDjFade by preference("bridgeDjFade", false)
+    var bridgeDjFade: Boolean
+        get() = !tvCrossfadeOnly && savedDjFade
+        set(value) { savedDjFade = value }
     var bridgeDjRhythmicFx by preference(BridgeDjRhythmicFxKey, true)
-    var bridgeDjCloud by preference(false)
+    private var savedDjCloud by preference("bridgeDjCloud", false)
+    var bridgeDjCloud: Boolean
+        get() = !tvLightMix && savedDjCloud
+        set(value) { savedDjCloud = value }
     var bridgeDjProvider by preference("Gemini")
     var bridgeDjModel by preference("gemini-flash-lite-latest")
     var bridgeWaveProvider by preference("")
@@ -849,7 +871,10 @@ class Settings(
 
     var playbackClientHealthJson by blobPreference(PlaybackClientHealthJsonKey)
 
-    var enableAnimatedCovers by preference(false)
+    private var savedAnimatedCovers by preference("enableAnimatedCovers", false)
+    var enableAnimatedCovers: Boolean
+        get() = !tvMemoryProfile && savedAnimatedCovers
+        set(value) { savedAnimatedCovers = value }
     var disableAnimatedArtworkOnMobileData by preference(DisableAnimatedArtworkOnMobileDataKey, false)
 
     fun isAnimatedArtworkAllowedOnNetwork(network: PlaybackNetworkState = PlaybackNetworkStateStore.current): Boolean =
@@ -861,7 +886,10 @@ class Settings(
     var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey, AnimatedCoverResolution.MEDIUM_720)
     var animatedCoverCacheJson by preference(AnimatedCoverCacheJsonKey, "{}")
     var appleMusicArtistCacheJson by preference(AppleMusicArtistCacheJsonKey, "{}")
-    var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
+    private var savedAnimatedCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
+    var animatedArtworkCacheSize: Int
+        get() = if (tvMemoryProfile) tvCacheLimit(savedAnimatedCacheSize, 16) else savedAnimatedCacheSize
+        set(value) { savedAnimatedCacheSize = value }
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
     var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
@@ -1159,7 +1187,18 @@ class Settings(
     )
 
     @Suppress("UNCHECKED_CAST")
-    fun <T> defaultValue(property: KProperty0<T>): T = preferenceDefaults.getValue(property.name) as T
+    fun <T> defaultValue(property: KProperty0<T>): T = preferenceDefaults.getValue(
+        when (property.name) {
+            "maxSongCacheSize" -> "savedSongCacheSize"
+            "maxImageCacheSize" -> "savedImageCacheSize"
+            "animatedArtworkCacheSize" -> "savedAnimatedCacheSize"
+            "enableAnimatedCovers" -> "savedAnimatedCovers"
+            "uiEnhancements" -> "savedEnhancements"
+            "bridgeDjFade" -> "savedDjFade"
+            "bridgeDjCloud" -> "savedDjCloud"
+            else -> property.name
+        },
+    ) as T
 
     private fun <T> preference(
         key: String?,
@@ -1659,3 +1698,7 @@ private fun legacyValue(
     }
 
 private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
+
+// Negative means unlimited on other platforms. Zero remains disabled.
+internal fun tvCacheLimit(requested: Int, ceiling: Int): Int =
+    if (requested < 0) ceiling else requested.coerceAtMost(ceiling)

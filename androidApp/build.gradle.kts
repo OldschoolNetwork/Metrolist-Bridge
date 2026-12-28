@@ -251,6 +251,12 @@ sentry {
 
 android {
     namespace = "com.metrolist.android"
+    val tvOnly = providers.gradleProperty("bridgeTvArm32").orNull == "true"
+    defaultConfig.buildConfigField("boolean", "BRIDGE_TV_ONLY", tvOnly.toString())
+    if (tvOnly) {
+        androidResources.ignoreAssetsPatterns.add("small.onnx")
+        packaging.jniLibs.excludes += setOf("**/libonnxruntime.so", "**/libonnxruntime4j_jni.so")
+    }
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -263,7 +269,7 @@ android {
     }
 
     defaultConfig {
-        if (providers.gradleProperty("bridgeTvArm32").orNull == "true") {
+        if (tvOnly) {
             ndk.abiFilters.add("armeabi-v7a")
         }
         applicationId = "com.metrolist.music.bridge"

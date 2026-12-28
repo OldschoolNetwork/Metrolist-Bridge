@@ -1,5 +1,14 @@
 package com.metrolist.android.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.graphicsLayer
+import com.metrolist.shared.ui.components.currentSongArtworkShape
+import com.metrolist.shared.ui.components.rememberArtworkShapeRotation
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,8 +61,7 @@ internal fun TvNowPlaying(title: String, image: String?, playing: Boolean, focus
             ) {
                 Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    coil3.compose.AsyncImage(model = image, contentDescription = null,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
+                    TvDisc(image, playing)
                     Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (playing) "Ⅱ" else "▶", Modifier.padding(end = 8.dp))
                 }
@@ -63,6 +71,81 @@ internal fun TvNowPlaying(title: String, image: String?, playing: Boolean, focus
                 Text(stringResource(Res.string.bridge_tv_shortcut, tvKeys[settings.bridgeTvKey].orEmpty()),
                     modifier = Modifier.fillMaxWidth(.7f), color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
+        }
+    }
+}
+
+@Composable
+private fun TvDisc(image: String?, playing: Boolean) {
+    val rotation = rememberArtworkShapeRotation(playing, Settings.shared.expressiveMiniPlayerShapeMotion)
+    Box(Modifier.size(40.dp).graphicsLayer { rotationZ = rotation.value }.clip(currentSongArtworkShape())) {
+        coil3.compose.AsyncImage(model = image, contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = -rotation.value })
+    }
+}
+
+@Composable
+internal fun TvFloatingDock(
+    contentFocus: FocusRequester,
+    playerFocus: FocusRequester,
+    expand: (() -> Unit)?,
+    tabs: @Composable RowScope.() -> Unit,
+) {
+    val connection = com.metrolist.android.playback.LocalPlayerConnection.current
+    val track = connection?.currentSong?.collectAsState(initial = null)?.value
+    val playing = connection?.isPlaying?.collectAsState()?.value == true
+    val settings = Settings.shared
+    val visible = expand != null && track != null
+    val hint = visible && !settings.bridgeTvHintSeen
+    LaunchedEffect(hint) {
+        if (hint) {
+            kotlinx.coroutines.delay(8000)
+            settings.bridgeTvHintSeen = true
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val pill = RoundedCornerShape(50)
+    Column(
+        Modifier.fillMaxWidth().then(if (hint) Modifier.fillMaxHeight().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .7f)) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            modifier = Modifier.animateContentSize(),
+            shape = pill, color = colors.surfaceContainerHigh, shadowElevation = 0.dp,
+        ) {
+            Row(
+                Modifier.height(60.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (expand != null && track != null) {
+                    Row(
+                        Modifier.focusRequester(playerFocus).focusProperties { down = contentFocus }
+                            .tvFocusHighlight(pill).clickable { settings.bridgeTvHintSeen = true; expand() }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TvDisc(track.thumbnail, playing)
+                        Text(track.title, Modifier.padding(start = 10.dp).widthIn(max = 146.dp),
+                            style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(
+                        onClick = { connection?.togglePlayPause() },
+                        modifier = Modifier.focusProperties { down = contentFocus }.tvFocusHighlight(pill),
+                    ) {
+                        Icon(if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                            stringResource(if (playing) Res.string.pause else Res.string.play), tint = colors.primary)
+                    }
+                    VerticalDivider(Modifier.height(26.dp))
+                }
+                tabs()
+            }
+        }
+        if (hint) {
+            Text("↑", style = MaterialTheme.typography.headlineLarge, color = androidx.compose.ui.graphics.Color.White)
+            Text(stringResource(Res.string.bridge_tv_shortcut, tvKeys[settings.bridgeTvKey].orEmpty()),
+                color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

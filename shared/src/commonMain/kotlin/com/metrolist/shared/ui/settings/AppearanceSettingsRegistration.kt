@@ -43,6 +43,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSettingsHost) {
+    val tvLayout = com.metrolist.shared.ui.LocalIsTv.current
     val settings = Settings.shared
     val themeChoices =
         listOf(
@@ -126,7 +127,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 checked = settings.materialYouEnabled,
                 enabled = !matugenActive,
             ) { settings.materialYouEnabled = it }
-            switch(
+            if (!tvLayout) switch(
                 id = "uiEnhancements",
                 title = stringResource(Res.string.ui_enhancements),
                 description = stringResource(Res.string.ui_enhancements_description),
@@ -225,7 +226,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     selectedChoiceId = selectedDensity.name,
                     description = stringResource(Res.string.settings_interface_density_summary),
                 ) { settings.densityScaleFactor = DensityScale.valueOf(it).value }
-                if (host.platform == SettingsPlatform.ANDROID) {
+                if (!tvLayout && host.platform == SettingsPlatform.ANDROID) {
                     switch(
                         id = "enableLandscapeScaling",
                         title = stringResource(Res.string.enable_landscape_scaling),
@@ -347,9 +348,9 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.showTaskbarProgress = it }
             }
         }
-        if (host.platform != SettingsPlatform.DESKTOP) {
+        if (!tvLayout && host.platform != SettingsPlatform.DESKTOP) {
             group("playerAppearance", stringResource(Res.string.appearance_player)) {
-                if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
+                if (!tvLayout && SettingsPageId.PLAYER_STYLE in host.availablePages) {
                     navigation(
                         id = "playerStyle",
                         title = stringResource(Res.string.appearance_player_style),
@@ -357,7 +358,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         description = stringResource(Res.string.appearance_player_style_description),
                     )
                 }
-                if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
+                if (!tvLayout && SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
                     navigation(
                         id = "playerArtwork",
                         title = stringResource(Res.string.artwork),
@@ -365,7 +366,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         description = stringResource(Res.string.settings_artwork_overview),
                     )
                 }
-                if (SettingsPageId.MINI_PLAYER_STYLE in host.availablePages) {
+                if (!tvLayout && SettingsPageId.MINI_PLAYER_STYLE in host.availablePages) {
                     navigation(
                         id = "miniPlayerStyle",
                         title = stringResource(Res.string.appearance_mini_player),
@@ -462,29 +463,38 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     selectedChoiceId = normalized,
                     description = stringResource(Res.string.settings_initial_tab_summary),
                 ) { settings.updateDefaultOpenTab(it) }
-                switch(
-                    id = "slimNavigation",
-                    title = stringResource(Res.string.appearance_slim_bottom_nav),
-                    description = stringResource(Res.string.appearance_slim_bottom_nav_description),
-                    checked = settings.slimNavBar,
-                    enabled = !settings.floatingNavBar,
-                ) { settings.slimNavBar = it }
-                switch(
-                    id = "floatingNavigation",
-                    title = stringResource(Res.string.appearance_floating_bottom_nav),
-                    description = stringResource(Res.string.appearance_floating_bottom_nav_description),
-                    checked = settings.floatingNavBar,
-                ) { settings.floatingNavBar = it }
-                if (host.platform == SettingsPlatform.ANDROID) {
+                if (tvLayout) {
                     switch(
-                        id = "floatingTopBar",
+                        id = "bridgeTvFloating",
                         title = stringResource(Res.string.appearance_floating_top_bar),
-                        description = stringResource(Res.string.appearance_floating_top_bar_description),
-                        checked = settings.floatingTopBar,
-                    ) { settings.floatingTopBar = it }
+                        description = stringResource(Res.string.tv_navigation_description),
+                        checked = settings.bridgeTvFloating,
+                    ) { settings.bridgeTvFloating = it }
+                } else {
+                    switch(
+                        id = "slimNavigation",
+                        title = stringResource(Res.string.appearance_slim_bottom_nav),
+                        description = stringResource(Res.string.appearance_slim_bottom_nav_description),
+                        checked = settings.slimNavBar,
+                        enabled = !settings.floatingNavBar,
+                    ) { settings.slimNavBar = it }
+                    switch(
+                        id = "floatingNavigation",
+                        title = stringResource(Res.string.appearance_floating_bottom_nav),
+                        description = stringResource(Res.string.appearance_floating_bottom_nav_description),
+                        checked = settings.floatingNavBar,
+                    ) { settings.floatingNavBar = it }
+                    if (host.platform == SettingsPlatform.ANDROID) {
+                        switch(
+                            id = "floatingTopBar",
+                            title = stringResource(Res.string.appearance_floating_top_bar),
+                            description = stringResource(Res.string.appearance_floating_top_bar_description),
+                            checked = settings.floatingTopBar,
+                        ) { settings.floatingTopBar = it }
+                    }
                 }
                 if (host.platform == SettingsPlatform.ANDROID) {
-                    switch(
+                    if (!tvLayout) switch(
                         id = "forceBottomNavBar",
                         title = stringResource(Res.string.force_bottom_navbar),
                         checked = settings.forceBottomNavBar,
@@ -501,7 +511,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
         if (host.platform == SettingsPlatform.DESKTOP) {
             group("playerAppearance", stringResource(Res.string.appearance_player)) {
-                if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
+                if (!tvLayout && SettingsPageId.PLAYER_STYLE in host.availablePages) {
                     navigation(
                         id = "playerStyle",
                         title = stringResource(Res.string.appearance_player_style),
@@ -509,7 +519,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         description = stringResource(Res.string.appearance_player_style_description),
                     )
                 }
-                if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
+                if (!tvLayout && SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
                     navigation(
                         id = "playerArtwork",
                         title = stringResource(Res.string.artwork),
@@ -519,7 +529,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 }
             }
         }
-        if (host.platform != SettingsPlatform.DESKTOP) {
+        if (!tvLayout && host.platform != SettingsPlatform.DESKTOP) {
             group("gestures", stringResource(Res.string.song_gestures)) {
                 switch(
                     id = "swipeThumbnail",
@@ -548,7 +558,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.swipeToRemoveFromQueue = it }
             }
         }
-        if (host.platform != SettingsPlatform.DESKTOP) {
+        if (!tvLayout && host.platform != SettingsPlatform.DESKTOP) {
             group("misc", stringResource(Res.string.appearance_misc)) {
                 switch(
                     id = "haptics",
@@ -599,7 +609,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
     }
 
-    if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
+    if (!tvLayout && SettingsPageId.PLAYER_STYLE in host.availablePages) {
         val thumbnailChoices =
             listOf(
                 SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)),
@@ -774,7 +784,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
     }
 
-    if (SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
+    if (!tvLayout && SettingsPageId.PLAYER_ARTWORK in host.availablePages) {
         val resolutionChoices =
             AnimatedCoverResolution.entries.map { resolution ->
                 SettingsChoice(
@@ -911,7 +921,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
     }
 
-    if (SettingsPageId.MINI_PLAYER_STYLE in host.availablePages) {
+    if (!tvLayout && SettingsPageId.MINI_PLAYER_STYLE in host.availablePages) {
         val miniPlayerTypeChoices =
             listOf(
                 SettingsChoice(MiniPlayerType.EXPRESSIVE.name, stringResource(Res.string.player_type_expressive)),

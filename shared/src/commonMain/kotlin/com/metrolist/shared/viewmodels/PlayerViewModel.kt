@@ -385,7 +385,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             combine(
                 playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
-                snapshotFlow { Settings.shared.playerBackgroundStyle },
+                snapshotFlow { if (Settings.shared.tvMemoryProfile) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle },
             ) { (id, thumbnail), style ->
                 id to
                     thumbnail.takeIf {
@@ -398,7 +398,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             combine(
                 playerConnection.queueState,
-                snapshotFlow { Settings.shared.maxImageCacheSize != 0 },
+                snapshotFlow { !Settings.shared.tvMemoryProfile && Settings.shared.maxImageCacheSize != 0 },
             ) { queue, cacheEnabled ->
                 if (cacheEnabled && queue.currentIndex >= 0) {
                     queue.entries

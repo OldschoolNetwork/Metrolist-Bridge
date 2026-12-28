@@ -11,6 +11,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -227,6 +235,52 @@ fun HomeContent(
             derivedStateOf { currentSongId.value.takeUnless { Settings.shared.uiEnhancements } }
         }
     val localShelfCache = remember { HomeShelfCache() }
+    if (LocalIsTv.current) {
+        // Never attach the phone's infinite scroll, animated pager or grid to TV.
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val source = shelves ?: (shelfCache ?: localShelfCache).build(uiState, text, maxWidth)
+            val rows = remember(source) {
+                source.asSequence().filter { it.items.isNotEmpty() }.distinctBy { it.key }.take(8).toList()
+            }
+            val tileWidth = ((maxWidth - 100.dp) / 5).coerceIn(116.dp, 184.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                header?.invoke(this, true)
+                rows.forEach { shelf ->
+                    item(key = "tv_row_" + shelf.key, contentType = "tv_shelf") {
+                        Column {
+                            HomeShelfHeader(shelf, text.shuffle, onItemClick, onShuffleSongs,
+                                onLibraryClick, onLocalShelfClick, isItemEnabled, true, onPlaySongs)
+                            val videos = remember(shelf) { shelf.style != HomeShelfStyle.SPEED_DIAL && shelf.items.isVideoShelf() }
+                            val click = when {
+                                videos -> onVideoItemClick
+                                shelf.style == HomeShelfStyle.SPEED_DIAL -> onSpeedDialItemClick ?: onItemClick
+                                else -> onItemClick
+                            }
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                            ) {
+                                items(minOf(16, shelf.items.size),
+                                    key = { index -> shelf.items[index].homeKey(shelf.key, index) },
+                                    contentType = { "tv_tile" },
+                                ) { index ->
+                                    val entry = shelf.items[index]
+                                    TvHomeTile(entry, tileWidth, currentSongId, isPlaying,
+                                        !entry.isUnavailable && isItemEnabled(entry), click, onItemLongClick)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     val paginationScrollConnection = rememberHomePagination(uiState, listState, onLoadMore)
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED
@@ -1217,3 +1271,54 @@ internal fun homeCardSubtitle(item: YTItem): String? =
             null
         }
     }?.takeIf(String::isNotBlank)
+
+
+@Composable
+private fun TvHomeTile(
+    item: YTItem,
+    width: Dp,
+    currentSongId: State<String?>,
+    isPlaying: State<Boolean>,
+    enabled: Boolean,
+    onSelect: (YTItem) -> Unit,
+    onLongClick: ((YTItem) -> Unit)?,
+) {
+    val playback by rememberItemPlayback(item.id, currentSongId, isPlaying)
+    val colors = MaterialTheme.colorScheme
+    val subtitle = remember(item) {
+        when (item) {
+            is SongItem -> item.artists.joinToString { it.name }
+            is AlbumItem -> item.artists.joinToString { it.name }
+            else -> homeCardSubtitle(item)
+        }
+    }
+    Column(
+        Modifier.width(width)
+            .tvFocusHighlight(shape = RoundedCornerShape(12.dp))
+            .combinedClickable(enabled = enabled, onLongClick = onLongClick?.let { handler -> { handler(item) } }) {
+                onSelect(item)
+            }
+            .padding(6.dp),
+    ) {
+        // Fixed constraints before the image arrives keep D-pad targets stable.
+        AsyncImage(
+            model = item.thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(width - 12.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceVariant),
+        )
+        Text(
+            (if (playback.isCurrent && playback.isPlaying) "▶ " else "") + item.title,
+            Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = when {
+                !enabled -> colors.onSurface.copy(alpha = 0.42f)
+                playback.isCurrent -> colors.primary
+                else -> colors.onSurface
+            },
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(subtitle.orEmpty(), style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

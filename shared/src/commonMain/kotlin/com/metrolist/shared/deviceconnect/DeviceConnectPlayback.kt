@@ -114,6 +114,7 @@ data class DcSyncState(
     val controllerIds: Set<String> = emptySet(),
     val playbackAvailable: Boolean = false,
     val error: DcSyncError? = null,
+    val audioSinkId: String? = null,
 )
 
 interface DeviceConnectPlaybackPort {
@@ -193,4 +194,5 @@ data class DcSyncMessage(
     val pause: Boolean = false,
     val error: DcSyncError? = null,
     val queueStateId: String = "",
+    val mixedAudio: Boolean = false,
 )

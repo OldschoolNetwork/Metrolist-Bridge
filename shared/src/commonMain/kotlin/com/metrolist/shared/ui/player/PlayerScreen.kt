@@ -826,7 +826,7 @@ fun PlayerScreen(
     val isImmersive = Settings.shared.immersivePlayer
     val allowArtworkExpansion = !isImmersive || !isLandscape || uiState.isVideoModeActive
     val isFullscreen = uiState.isFullscreen && allowArtworkExpansion
-    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
+    val playerThumbnailStyle = if (LocalIsTv.current) PlayerThumbnailStyle.COMPACT else Settings.shared.playerThumbnailStyle
     val artworkRequestSize = playerArtworkRequestSize(windowSize, playerThumbnailStyle, isFullscreen)
     val onToggleFullscreen = viewModel::toggleFullscreen.takeIf { allowArtworkExpansion }
     LaunchedEffect(allowArtworkExpansion, uiState.isFullscreen) {
@@ -1062,7 +1062,7 @@ fun PlayerScreen(
     LaunchedEffect(currentSong?.appleMusicAnimatedCoverUrl) {
         canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
-    val playerBackground = Settings.shared.playerBackgroundStyle
+    val playerBackground = if (isTv) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
     val lyricsFullscreen = uiState.isLyricsVisible && uiState.isLyricsExpanded
@@ -1374,7 +1374,7 @@ fun PlayerScreen(
                     !isFullscreen &&
                     (useLandscapeLayout || (!uiState.isLyricsVisible && !playerActionsAtBottom)) &&
                     !canvasMinimalUi
-            val artworkCrossfade = if (contentActive) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade()
+            val artworkCrossfade = if (!isTv && contentActive) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade()
             val crossfadeNextArtworkUrl = artworkCrossfade.nextArtworkUrl
             val artworkCrossfadeProgress = artworkCrossfade.progressProvider
 
@@ -1456,7 +1456,7 @@ fun PlayerScreen(
             CompositionLocalProvider(
                 LocalPlayerTrackArtwork provides trackPresentation.artwork,
                 LocalPlayerControlBlendMode provides BlendMode.SrcOver.takeIf { staticFullscreenArtwork },
-                LocalPlayerArtworkPrefetchUrls provides if (isScreenVisible) artworkPrefetchUrls else emptyList(),
+                LocalPlayerArtworkPrefetchUrls provides if (isScreenVisible && !isTv) artworkPrefetchUrls else emptyList(),
                 LocalPlayerContentActive provides contentActive,
                 LocalPlayerPositionActive provides (playerContentState.isPositionActive && !queueCoversPlayer),
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),

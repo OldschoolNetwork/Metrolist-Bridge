@@ -119,7 +119,7 @@ private const val ARTWORK_SHAPE_SYMMETRY_DEGREES = 40f
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun rememberArtworkShapeRotation(
+fun rememberArtworkShapeRotation(
     spinning: Boolean,
     motionEnabled: Boolean,
 ): State<Float> {

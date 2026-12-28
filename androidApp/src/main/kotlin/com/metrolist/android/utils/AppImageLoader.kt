@@ -14,6 +14,8 @@ import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.maxBitmapSize
+import coil3.size.Size
 import coil3.request.CachePolicy
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
@@ -32,8 +34,9 @@ import java.util.concurrent.TimeUnit
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
-    val tv = appContext.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
-    val memoryCacheRatio = if (tv) 0.10 else 0.25
+    val tv = appContext.isAndroidTv()
+    val heap = Runtime.getRuntime().maxMemory()
+    val memoryBytes = if (tv) minOf(heap / 14, 12L * 1024 * 1024) else heap / 4
     val okHttpClient =
         sharedOkHttpClient
             .newBuilder()
@@ -48,6 +51,13 @@ fun createAppImageLoader(context: Context): ImageLoader {
     imageLoader =
         ImageLoader
             .Builder(appContext)
+            .apply {
+                if (tv) {
+                    maxBitmapSize(Size(640, 640))
+                    decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
+                    fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(3))
+                }
+            }
             .components {
                 add(DownloadedArtworkFallbackInterceptor(appContext))
                 add(ArtworkSizingInterceptor { imageLoader })
@@ -60,7 +70,8 @@ fun createAppImageLoader(context: Context): ImageLoader {
             }.memoryCache {
                 MemoryCache
                     .Builder()
-                    .maxSizeBytes((Runtime.getRuntime().maxMemory() * memoryCacheRatio).toLong())
+                    .maxSizeBytes(memoryBytes)
+                    .weakReferencesEnabled(!tv)
                     .build()
             }.diskCache {
                 ResizableImageDiskCache(
@@ -73,6 +84,20 @@ fun createAppImageLoader(context: Context): ImageLoader {
             }.diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .build()
+    if (tv) {
+        // The application owns this singleton. Avoid creating an image loader on a trim event.
+        appContext.registerComponentCallbacks(object : android.content.ComponentCallbacks2 {
+            override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Unit
+            override fun onLowMemory() { imageLoader.memoryCache?.clear() }
+            override fun onTrimMemory(level: Int) {
+                when {
+                    level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> onLowMemory()
+                    level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ->
+                        imageLoader.memoryCache?.trimToSize(memoryBytes / 3)
+                }
+            }
+        })
+    }
     return imageLoader
 }
 

@@ -505,6 +505,7 @@ class HomeViewModel(
                         }
                         chipContentCache = chipContentCache.mapValues { it.value.withLibrarySnapshot() }
                     }
+                    if (Settings.shared.tvMemoryProfile) return@collectLatest
                     val known =
                         playlists
                             .mapNotNull { playlist ->
@@ -974,7 +975,7 @@ class HomeViewModel(
                         }
                         if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
 
-                        val loadingMoods = sections.needsHomeMoodsFallback(signedIn, isFiltered, homePageData.continuation)
+                        val loadingMoods = !Settings.shared.tvMemoryProfile && sections.needsHomeMoodsFallback(signedIn, isFiltered, homePageData.continuation)
                         val loadedState =
                             _uiState.value.copy(
                                 contentLocaleSignature = currentContentLocaleSignature(),
@@ -1048,14 +1049,14 @@ class HomeViewModel(
                                 }
                                 saveLastHomePage(publishedState)
                             }
-                            if (!isFiltered) appendMissingMainFeedMoods(generation)
+                            if (!isFiltered && !Settings.shared.tvMemoryProfile) appendMissingMainFeedMoods(generation)
                         } finally {
                             if (loadingMoods && generation == contentLoadGeneration) {
                                 paginationInProgress.value = false
                                 _uiState.update { it.copy(isLoadingMore = false) }
                             }
                         }
-                        if (!isFiltered) preloadMoreSections()
+                        if (!isFiltered && !Settings.shared.tvMemoryProfile) preloadMoreSections()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: HomeLibraryRevisionChangedException) {
@@ -2597,7 +2598,7 @@ internal fun <K, T> boundedHomeChipCache(
     ((cache - key) + (key to value))
         .entries
         .toList()
-        .takeLast(HOME_CHIP_CACHE_SIZE)
+        .takeLast(if (Settings.shared.tvMemoryProfile) 2 else HOME_CHIP_CACHE_SIZE)
         .associate { it.toPair() }
 
 internal fun isFreshHomeChip(

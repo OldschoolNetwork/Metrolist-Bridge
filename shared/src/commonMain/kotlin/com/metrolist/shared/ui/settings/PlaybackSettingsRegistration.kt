@@ -13,6 +13,8 @@ package com.metrolist.shared.ui.settings
 
 import com.metrolist.shared.generated.resources.bridge_dj
 import com.metrolist.shared.generated.resources.bridge_dj_hint
+import com.metrolist.shared.generated.resources.bridge_tv_crossfade_only
+import com.metrolist.shared.generated.resources.bridge_tv_light_mix
 import com.metrolist.shared.generated.resources.bridge_like_download
 import com.metrolist.shared.generated.resources.bridge_delete_unlike
 import com.metrolist.shared.generated.resources.bridge_export_mp3
@@ -282,21 +284,21 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             switch(
                 id = "crossfadeEnabled",
                 title = stringResource(Res.string.crossfade),
-                description = stringResource(Res.string.track_transition_fade_desc),
+                description = stringResource(if (settings.tvCrossfadeOnly) Res.string.bridge_tv_crossfade_only else Res.string.track_transition_fade_desc),
                 checked = settings.crossfadeEnabled,
             ) {
                 settings.crossfadeEnabled = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
-            if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
+            if (!settings.tvCrossfadeOnly && (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP)) {
                 switch(
                     id = "bridgeDjFade",
                     title = stringResource(Res.string.bridge_dj),
-                    description = listOf(DjMixStatus.lastMix(), stringResource(Res.string.bridge_dj_hint)).filter { it.isNotBlank() }.joinToString("\n"),
+                    description = listOf(DjMixStatus.lastMix(), stringResource(if (settings.tvLightMix) Res.string.bridge_tv_light_mix else Res.string.bridge_dj_hint)).filter { it.isNotBlank() }.joinToString("\n"),
                     checked = settings.bridgeDjFade,
                     enabled = settings.crossfadeEnabled,
                 ) { settings.bridgeDjFade = it }
-                if (host.platform == SettingsPlatform.ANDROID && settings.bridgeDjFade) {
+                if (!settings.tvLightMix && host.platform == SettingsPlatform.ANDROID && settings.bridgeDjFade) {
                     switch(
                         id = "bridgeDjRhythmicFx",
                         title = stringResource(Res.string.bridge_dj_rhythmic_fx),

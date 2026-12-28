@@ -30,6 +30,7 @@ object DcMessageTypes {
     const val AUTH_RESULT = "auth_result"
     const val DEVICE_INFO = "device_info"
     const val PLAYBACK = "playback"
+    const val MIX_AUDIO = "mix_audio"
     const val PING = "ping"
     const val PONG = "pong"
     const val BYE = "bye"
@@ -44,6 +45,7 @@ object DcMessageTypes {
             AUTH_RESULT,
             DEVICE_INFO,
             PLAYBACK,
+            MIX_AUDIO,
             PING,
             PONG,
             BYE,
@@ -126,7 +128,13 @@ data class DeviceInfoPayload(
     val supportsPlaybackClock: Boolean = false,
     val supportsPlaybackPitch: Boolean = false,
     val deviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
+    val mixScore: Int = 0,
 )
+
+// Negotiated only between two capable Android peers on a paired session.
+// An empty frame is the speaker-ready acknowledgement. PCM is s16le, 48 kHz stereo.
+@Serializable
+internal data class MixAudioPayload(val sessionId: String, val frame: String)
 
 @Serializable
 internal data class PlaybackChunkPayload(
@@ -171,6 +179,7 @@ fun decodePayload(
         DcMessageTypes.PAIR_COMMIT -> DcJson.decodeFromString<PairCommitPayload>(json)
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
+        DcMessageTypes.MIX_AUDIO -> DcJson.decodeFromString<MixAudioPayload>(json)
         DcMessageTypes.PLAYBACK -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)
         DcMessageTypes.PONG -> DcJson.decodeFromString<PongPayload>(json)

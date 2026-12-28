@@ -246,7 +246,7 @@ fun HomeScreen(
         HomeContent(
             uiState = uiState,
             shelfCache = viewModel.shared.shelfCache,
-            onLoadMore = viewModel.shared::loadMoreSections,
+            onLoadMore = if (isTv) null else viewModel.shared::loadMoreSections,
             text = sharedText,
             onVideoItemClick = { item ->
                 when (item) {
@@ -316,7 +316,7 @@ fun HomeScreen(
                 when {
                     uiState.showLoadingPlaceholder -> {
                         item(key = "home_loading") {
-                            HomeLoadingPlaceholder(horizontalShelves = horizontalShelves)
+                            if (isTv) Text(sharedText.loading, Modifier.padding(24.dp)) else HomeLoadingPlaceholder(horizontalShelves = horizontalShelves)
                         }
                     }
 
@@ -353,7 +353,7 @@ fun HomeScreen(
                                 modifier = Modifier.padding(top = 1.dp),
                             )
                         }
-                        item(key = "wrapped_card") {
+                        if (!isTv) item(key = "wrapped_card") {
                             WrappedHomeCard(
                                 onClick = onNavigateToWrapped,
                                 onDismissed = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },

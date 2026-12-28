@@ -851,8 +851,9 @@ fun MetrolistApp(
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
+        val tvDock = isAndroidTv && Settings.shared.bridgeTvFloating && shouldShowNavigationBar
         val shouldShowTopBar =
-            navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
+            !tvDock && navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
         val showOfflineBanner = offline && shouldShowTopBar
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
@@ -1190,7 +1191,7 @@ fun MetrolistApp(
 
                     val isPlayerExpanded = playerBottomSheetState.isExpanded
                     val tvStrip = isAndroidTv && shouldRenderMiniPlayer && !isPlayerExpandedOrExpanding
-                    if (tvStrip) {
+                    if (tvStrip && !tvDock) {
                         TvNowPlaying(currentSong?.title.orEmpty(), currentSong?.thumbnail, isPlaying,
                             miniPlayerFocusRequester, ::expandPlayerFromDpad)
                     }
@@ -1507,7 +1508,7 @@ fun MetrolistApp(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .padding(top = if (tvStrip && !shouldShowTopBar) 64.dp else 0.dp)
+                                        .padding(top = if (tvStrip && !tvDock && !shouldShowTopBar) 64.dp else 0.dp)
                                         .onPreviewKeyEvent { e ->
                                             if (tvStrip && e.nativeKeyEvent.keyCode == Settings.shared.bridgeTvKey) {
                                                 if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
@@ -1762,10 +1763,10 @@ fun MetrolistApp(
                                                             ).focusRequester(contentFocusRequester)
                                                             .focusRestorer()
                                                             .then(
-                                                                if (useNavigationRail && shouldShowNavigationBar) {
+                                                                if ((useNavigationRail || tvDock) && shouldShowNavigationBar) {
                                                                     Modifier.focusProperties {
                                                                         onExit = {
-                                                                            if (requestedFocusDirection == directionToNavigationRail) {
+                                                                            if (requestedFocusDirection == (if (tvDock) FocusDirection.Up else directionToNavigationRail)) {
                                                                                 selectedRailFocusRequester.requestFocus()
                                                                             }
                                                                         }

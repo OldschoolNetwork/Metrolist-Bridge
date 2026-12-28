@@ -6087,4 +6087,7 @@
     <string name="bridge_wireless">Miracast · Connect TV</string>
     <string name="bridge_mirror">Full-screen TV player</string>
     <string name="bridge_display_error">Open wireless display in system settings, then select your TV or use the full-screen player for screen mirroring.</string>
+    <string name="tv_navigation_description">Keep tabs and the player together at the top. Turn off to use the side menu.</string>
+    <string name="bridge_tv_crossfade_only">This TV has limited resources. Crossfade is available for local playback. A compatible phone can process AutoMix when casting.</string>
+    <string name="bridge_tv_light_mix">This TV uses lightweight beat detection. A faster phone can mix the audio when casting.</string>
 </resources>

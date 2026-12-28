@@ -59,6 +59,19 @@ class DeviceConnectRemote(
     @Volatile private var peers = emptySet<String>()
     private val clockPeers = mutableSetOf<String>()
     private val pitchPeers = mutableSetOf<String>()
+    private val mixReceivers = mutableMapOf<String, Int>()
+    @Volatile var mixScore = 0
+    @Volatile var tvReceiver = false
+    @Volatile var offerMix: () -> Boolean = { false }
+
+    fun stopMix(session: String) {
+        enqueue {
+            if (state.value.sessionId == session && state.value.audioSinkId != null) {
+                notifyPeersOfStop()
+                endSession(pause = true, error = DcSyncError.UNAVAILABLE)
+            }
+        }
+    }
     private val wireQueueCache = DcWireQueueCache()
     private var lastClockBroadcastMs = 0L
     private val controllers = mutableSetOf<String>()
@@ -272,8 +285,10 @@ class DeviceConnectRemote(
         peerId: String,
         supportsPlaybackClock: Boolean = false,
         supportsPlaybackPitch: Boolean = false,
+        receiverScore: Int = 0,
     ) {
         enqueue {
+            if (receiverScore in 1..100) mixReceivers[peerId] = receiverScore else mixReceivers.remove(peerId)
             peers += peerId
             if (supportsPlaybackClock) clockPeers += peerId else clockPeers -= peerId
             if (supportsPlaybackPitch) pitchPeers += peerId else pitchPeers -= peerId
@@ -286,12 +301,14 @@ class DeviceConnectRemote(
     ) {
         enqueue {
             peers -= peerId
+            mixReceivers.remove(peerId)
             clockPeers -= peerId
             pitchPeers -= peerId
             if (isFollowing && peerId == state.value.targetId) {
                 endSession(pause = true, error = DcSyncError.UNAVAILABLE.takeUnless { intentional })
             } else if (controllers.remove(peerId)) {
-                if (controllers.isEmpty()) endSession(pause = false) else publishState()
+                if (state.value.audioSinkId == peerId) endSession(pause = true)
+                else if (controllers.isEmpty()) endSession(pause = false) else publishState()
             }
         }
     }
@@ -418,6 +435,20 @@ class DeviceConnectRemote(
                 queueStateId = newId(),
             )
         if (!fitsTransport(DcSyncMessageType.TRANSFER, snapshot)) return fail(DcSyncError.TOO_LARGE)
+        // Keep the original queue, decoder and both fading decks on the phone.
+        // Only an explicit transfer of existing playback can opt into this route.
+        if (!isActive && requestedPlayback == null && !tvReceiver &&
+            shouldRelayMix(mixScore, mixReceivers[deviceId]) && offerMix()
+        ) {
+            canonical = snapshot
+            controllers += deviceId
+            _state.value = DcSyncState(sessionId = session, targetId = localDeviceId(), controllerIds = setOf(deviceId),
+                playbackAvailable = true, audioSinkId = deviceId)
+            if (!send(deviceId, DcSyncMessage(DcSyncMessageType.TRANSFER, sessionId = session, snapshot = snapshot, mixedAudio = true))) {
+                endSession(pause = false, error = DcSyncError.UNAVAILABLE)
+            }
+            return
+        }
         previousTarget?.let { send(it, DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = state.value.sessionId, pause = true)) }
         beginControlling(deviceId, session, snapshot)
         if (!send(deviceId, DcSyncMessage(DcSyncMessageType.TRANSFER, sessionId = session, snapshot = snapshot))) {
@@ -635,6 +666,17 @@ class DeviceConnectRemote(
             }
             endSession(pause = false)
         }
+        if (message.mixedAudio) {
+            if (!tvReceiver || mixScore <= 0 || port == null || message.sessionId != snapshot.sessionId) {
+                return sendError(peerId, DcSyncError.NOT_ALLOWED)
+            }
+            detachedPeers -= peerId
+            beginControlling(peerId, snapshot.sessionId, snapshot)
+            clearPending()
+            _state.value = _state.value.copy(audioSinkId = localDeviceId())
+            applyCanonical(snapshot)
+            return
+        }
         val previous = canonical
         val adopted =
             snapshot.copy(
@@ -707,7 +749,7 @@ class DeviceConnectRemote(
         if (peerId !in controllers) return
         detachedPeers += peerId
         controllers -= peerId
-        if (message.pause) port?.setPlaying(false)
+        if (message.pause || state.value.audioSinkId == peerId) port?.setPlaying(false)
         if (controllers.isEmpty()) endSession(pause = false) else publishState()
     }
 
@@ -933,7 +975,7 @@ class DeviceConnectRemote(
                             advanceNaturally()
                         }
                         if (canonical?.playback?.playing == true || canonical != previous) {
-                            val correction = monotonicClockMs() - lastClockBroadcastMs >= CLOCK_CORRECTION_INTERVAL_MS
+                            val correction = state.value.audioSinkId != null || monotonicClockMs() - lastClockBroadcastMs >= CLOCK_CORRECTION_INTERVAL_MS
                             broadcastUpdate(
                                 legacyOnly =
                                     !correction && canonical?.revision == previous?.revision &&
@@ -1146,3 +1188,6 @@ private const val DEVICE_CONNECT_TRANSFER_TIMEOUT_MS = 10_000L
 private const val CLOCK_CORRECTION_INTERVAL_MS = 10_000L
 private const val APPLY_RETRY_DELAY_MS = 3_000L
 private const val TARGET_REANCHOR_TOLERANCE_MS = 300L
+
+internal fun shouldRelayMix(source: Int, receiver: Int?): Boolean =
+    receiver != null && receiver in 1..100 && source in 60..100 && source > receiver

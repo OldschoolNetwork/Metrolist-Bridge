@@ -683,7 +683,8 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
             }
     }
     if (!settingsOnly) {
-    val phase = if (active && playing) {
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
+        val phase = if (!tv && active && playing) {
         rememberInfiniteTransition(label = "wave").animateFloat(0f, 6.283185f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "phase")
     } else null
     Surface(
@@ -704,7 +705,7 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
         contentColor = colors.onPrimaryContainer,
     ) {
         Box(Modifier.background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.tertiaryContainer)))) {
-            Canvas(Modifier.matchParentSize()) {
+            if (!tv) Canvas(Modifier.matchParentSize()) {
                 for (i in 0..46) {
                     val x = i / 46f
                     val h = (0.1f + 0.8f * abs(sin(x * 9f + (phase?.value ?: 0f)) * cos(x * 4f))) * size.height * 0.35f
@@ -713,7 +714,7 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
                         Offset(x * size.width, center - h), Offset(x * size.width, center + h), 3.dp.toPx(), StrokeCap.Round)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 10.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = colors.primary, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.size(56.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         if (busy) CircularProgressIndicator(Modifier.size(26.dp), color = colors.onPrimary)

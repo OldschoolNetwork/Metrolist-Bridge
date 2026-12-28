@@ -17,16 +17,18 @@ internal fun playbackTargetBufferBytes(hasVideo: Boolean): Int =
         2 * 1024 * 1024
     }
 
-internal fun createPlaybackLoadControl(bufferForPlaybackMs: Int = 2_000): DefaultLoadControl = PlaybackLoadControl(bufferForPlaybackMs)
+internal fun createPlaybackLoadControl(bufferForPlaybackMs: Int = 2_000, tv: Boolean = false): DefaultLoadControl =
+    PlaybackLoadControl(bufferForPlaybackMs, tv)
 
 private class PlaybackLoadControl(
     bufferForPlaybackMs: Int,
+    private val tv: Boolean,
 ) : DefaultLoadControl(
         DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
-        10_000,
-        10_000,
-        20_000,
-        20_000,
+        if (tv) 6_000 else 10_000,
+        if (tv) 6_000 else 10_000,
+        if (tv) 12_000 else 20_000,
+        if (tv) 12_000 else 20_000,
         bufferForPlaybackMs,
         bufferForPlaybackMs,
         5_000,
@@ -72,6 +74,7 @@ private class PlaybackLoadControl(
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         // The same Wi-Fi link supplies the track and sends the TV video. Keep
         // enough audio ahead for radio power-saving and transient HLS traffic.
+        if (tv) return super.shouldContinueLoading(parameters)
         if (audioOnly && StageAudio.active) {
             val capReached = getAllocator(parameters.playerId).totalBytesAllocated >= 4 * 1024 * 1024
             val refillUntilUs = if (loadingAudioBurst) 90_000_000L else 55_000_000L
@@ -96,5 +99,8 @@ private class PlaybackLoadControl(
     override fun calculateTargetBufferBytes(
         parameters: LoadControl.Parameters,
         trackSelectionArray: Array<out ExoTrackSelection?>,
-    ): Int = playbackTargetBufferBytes(trackSelectionArray.any { it?.trackGroup?.type == C.TRACK_TYPE_VIDEO })
+    ): Int {
+        val video = trackSelectionArray.any { it?.trackGroup?.type == C.TRACK_TYPE_VIDEO }
+        return if (tv) (if (video) 12 else 1) * 1024 * 1024 else playbackTargetBufferBytes(video)
+    }
 }

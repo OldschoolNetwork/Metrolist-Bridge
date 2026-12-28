@@ -835,7 +835,7 @@ fun StorageSettingsScreen(
             SettingsSubScreenGroup(
                 title = stringResource(Res.string.song_cache),
             ) {
-                val songCacheValues = SongCacheLimitsMb
+                val songCacheValues = if (Settings.shared.tvMemoryProfile) listOf(0, 32, 64, 96, 128) else SongCacheLimitsMb
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -849,7 +849,7 @@ fun StorageSettingsScreen(
                                 -1 -> "$songCacheSizeText/${stringResource(Res.string.unlimited)}"
                                 else -> "$songCacheSizeText/${formatFileSize(maxSongCacheSize * 1024 * 1024L)}"
                             },
-                        value = songCacheLimitIndex(maxSongCacheSize).toFloat(),
+                        value = if (Settings.shared.tvMemoryProfile) songCacheValues.indexOfLast { it <= maxSongCacheSize }.coerceAtLeast(0).toFloat() else songCacheLimitIndex(maxSongCacheSize).toFloat(),
                         onValueChangeFinished = {
                             val newValue = songCacheValues[it.roundToInt()]
                             requestCacheLimit(
@@ -941,7 +941,7 @@ fun StorageSettingsScreen(
             SettingsSubScreenGroup(
                 title = stringResource(Res.string.image_cache),
             ) {
-                val imageCacheValues = remember(maxImageCacheSize) { imageCacheLimitOptions(maxImageCacheSize) }
+                val imageCacheValues = remember(maxImageCacheSize) { if (Settings.shared.tvMemoryProfile) listOf(0, 12, 24, 36, 48) else imageCacheLimitOptions(maxImageCacheSize) }
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -991,7 +991,7 @@ fun StorageSettingsScreen(
             ) {
                 val animatedCoverCacheValues =
                     remember(maxAnimatedCoverCacheSize) {
-                        (listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384) + maxAnimatedCoverCacheSize).distinct().sorted()
+                        if (Settings.shared.tvMemoryProfile) listOf(0, 4, 8, 12, 16) else (listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384) + maxAnimatedCoverCacheSize).distinct().sorted()
                     }
 
                 Column(

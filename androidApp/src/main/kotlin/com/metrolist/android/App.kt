@@ -45,6 +45,7 @@ import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
 import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
+import com.metrolist.android.playback.assessMixHardware
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
@@ -188,6 +189,8 @@ class App :
                     if (status != "starting") Route.useInternalProxy(status == "proxy" || status == "vpn")
                 }
             }
+            Settings.shared.tvMemoryProfile = isAndroidTv()
+            Settings.shared.mixDeviceScore = assessMixHardware(this)
             Settings.shared.hasCanvasToggle = true
             recovery.run { initializeMainProcess() }
             return
@@ -482,6 +485,12 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
+        AndroidDeviceConnect.manager.remote.apply {
+            mixScore = Settings.shared.mixDeviceScore
+            tvReceiver = Settings.shared.tvMemoryProfile
+            offerMix = { Settings.shared.crossfadeEnabled && Settings.shared.bridgeDjFade &&
+                !com.metrolist.android.playback.StageAudio.active }
+        }
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
             get<CoroutineScope>().launch(Dispatchers.Main) {
                 androidx.compose.runtime.snapshotFlow { Settings.shared.deviceConnectEnabled }.collect { enabled ->
@@ -493,33 +502,37 @@ class App :
             SongLikeState.recoverDatabaseLikes(get<MusicDatabase>())
         }
         get<CoroutineScope>().launch(Dispatchers.IO) { SentryManager.reportPlaybackClientStats() }
-        get<CoroutineScope>().launch {
-            MusicRecognitionService.status.collect {
-                try {
-                    TileService.requestListeningState(this@App, ComponentName(this@App, MusicRecognizerTileService::class.java))
-                } catch (_: IllegalArgumentException) {
-                    // Android rejects tile refreshes from a profile that is not the current user.
-                } catch (error: SecurityException) {
-                    Timber.tag(TAG).w(error, "Quick Settings tile refresh denied for this app or profile")
+        if (!Settings.shared.tvMemoryProfile) {
+            get<CoroutineScope>().launch {
+                MusicRecognitionService.status.collect {
+                    try {
+                        TileService.requestListeningState(this@App, ComponentName(this@App, MusicRecognizerTileService::class.java))
+                    } catch (_: IllegalArgumentException) {
+                        // Android rejects tile refreshes from a profile that is not the current user.
+                    } catch (error: SecurityException) {
+                        Timber.tag(TAG).w(error, "Quick Settings tile refresh denied for this app or profile")
+                    }
                 }
             }
-        }
-        get<CoroutineScope>().launch {
-            MusicRecognitionService.status.collectLatest {
-                RecognizerWidgets.update(this@App)
+            get<CoroutineScope>().launch {
+                MusicRecognitionService.status.collectLatest {
+                    RecognizerWidgets.update(this@App)
+                }
             }
+            observeWidgetThemeChanges()
         }
-        observeWidgetThemeChanges()
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         PendingPlaylistAdds.bind(get<MusicDatabase>(), get<CoroutineScope>())
-        get<SongDownloadManager>().observeTrackedPlaylists(get<CoroutineScope>())
-        get<CoroutineScope>().launch {
-            PlaybackNetworkStateStore.state
-                .map { it.connected }
-                .distinctUntilChanged()
-                .collectLatest { connected ->
-                    if (connected) get<AudioCacheManager>().repairDownloadedArtwork()
-                }
+        if (!Settings.shared.tvMemoryProfile) {
+            get<SongDownloadManager>().observeTrackedPlaylists(get<CoroutineScope>())
+            get<CoroutineScope>().launch {
+                PlaybackNetworkStateStore.state
+                    .map { it.connected }
+                    .distinctUntilChanged()
+                    .collectLatest { connected ->
+                        if (connected) get<AudioCacheManager>().repairDownloadedArtwork()
+                    }
+            }
         }
         get<CoroutineScope>().launch {
             val settings = Settings.shared
@@ -539,31 +552,33 @@ class App :
                 )
             }
         }
-        get<CoroutineScope>().launch {
-            val now = System.currentTimeMillis()
-            if (PlaybackNetworkStateStore.current.connected &&
-                startupMaintenanceDue(Settings.shared.androidLastTrackedPlaylistSync, now, TRACKED_PLAYLIST_SYNC_INTERVAL_MS)
-            ) {
-                if (get<SongDownloadManager>().syncTrackedPlaylists()) Settings.shared.androidLastTrackedPlaylistSync = now
+        if (!Settings.shared.tvMemoryProfile) {
+            get<CoroutineScope>().launch {
+                val now = System.currentTimeMillis()
+                if (PlaybackNetworkStateStore.current.connected &&
+                    startupMaintenanceDue(Settings.shared.androidLastTrackedPlaylistSync, now, TRACKED_PLAYLIST_SYNC_INTERVAL_MS)
+                ) {
+                    if (get<SongDownloadManager>().syncTrackedPlaylists()) Settings.shared.androidLastTrackedPlaylistSync = now
+                }
             }
-        }
-        get<CoroutineScope>().launch {
-            SongLikeState.explicitUnlikes.collect { removed ->
-                if (Settings.shared.bridgeDeleteOnUnlike) {
-                    removed.filterNot { it.isLocal || SongLikeState.isLiked(it.id) }.forEach { song ->
-                        try {
-                            get<SongDownloadManager>().removeDownload(song)
-                        } catch (e: Exception) {
-                            if (e is kotlinx.coroutines.CancellationException) throw e
-                            Timber.tag(TAG).w("Could not remove unliked download")
+            get<CoroutineScope>().launch {
+                SongLikeState.explicitUnlikes.collect { removed ->
+                    if (Settings.shared.bridgeDeleteOnUnlike) {
+                        removed.filterNot { it.isLocal || SongLikeState.isLiked(it.id) }.forEach { song ->
+                            try {
+                                get<SongDownloadManager>().removeDownload(song)
+                            } catch (e: Exception) {
+                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                Timber.tag(TAG).w("Could not remove unliked download")
+                            }
                         }
                     }
                 }
             }
-        }
-        get<CoroutineScope>().launch {
-            SongLikeState.newLikes.collect { song ->
-                if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)
+            get<CoroutineScope>().launch {
+                SongLikeState.newLikes.collect { song ->
+                    if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)
+                }
             }
         }
         get<CoroutineScope>().launch(Dispatchers.IO) {

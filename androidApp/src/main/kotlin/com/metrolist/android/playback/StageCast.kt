@@ -30,10 +30,12 @@ internal object StageCast {
         commands = null
         current.value = CastState()
         StageStatus.active.value = false
-        StageAudio.stop()
+        if (com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.remote.state.value.audioSinkId == null) StageAudio.stop()
     }
 
     fun start(service: MusicService, scope: CoroutineScope, device: CastDevice) {
+        val mixRemote = com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.remote
+        if (mixRemote.state.value.audioSinkId != null) mixRemote.transferTo(com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.state.value.localDeviceId)
         val previous = operation
         stop()
         val stamp = generation

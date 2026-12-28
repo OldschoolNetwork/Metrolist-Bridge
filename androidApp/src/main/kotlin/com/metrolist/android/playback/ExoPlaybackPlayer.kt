@@ -483,7 +483,7 @@ class ExoPlaybackPlayer(
         return ExoPlayer
             .Builder(context)
             .setRenderersFactory(silence.renderersFactory)
-            .setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
+            .setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs, tv = Settings.shared.tvMemoryProfile))
             .setAudioAttributes(playbackAudioAttributes, handleAudioFocus)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()

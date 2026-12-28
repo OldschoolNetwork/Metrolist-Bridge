@@ -68,7 +68,8 @@ internal data class BeatGrid(val periodMs: Double, val phaseMs: Double, val neur
 
 
         // Only feature envelopes and beat grids are cached, never PCM, URLs or headers.
-        private val cache = LruCache<String, DjScan>(18)
+        private val lightweight get() = com.metrolist.android.BuildConfig.BRIDGE_TV_ONLY || Settings.shared.tvLightMix
+    private val cache by lazy { LruCache<String, DjScan>(if (lightweight) 4 else 18) }
         private val neuralLock = Mutex()
         private val serial = Mutex()
         suspend fun plan(context: Context, out: PlaybackResource, next: PlaybackResource, end: Long, incomingMs: Long,
@@ -79,11 +80,11 @@ internal data class BeatGrid(val periodMs: Double, val phaseMs: Double, val neur
                 val started = SystemClock.elapsedRealtime()
                 CloudMix.failure = ""
                 val offline = com.metrolist.android.ui.screens.WaveNetwork.offline.value
-                val config = CloudSelection.active()
+                val config = if (lightweight) null else CloudSelection.active()
                 val key = "$config|"+out.videoId+"|"+next.videoId+"|"+end+"|"+incomingMs
                 val saved = if (config == null) null else CloudMix.cached(context,key)
                 val needPcm = config != null && saved == null && !offline
-                val tailTask = async { readSide(context, out, (end - 60000).coerceAtLeast(0),needPcm) }
+                val tailTask = async(start = if (lightweight) CoroutineStart.LAZY else CoroutineStart.DEFAULT) { readSide(context, out, (end - 60000).coerceAtLeast(0),needPcm) }
                 val head = readSide(context, next, 0,needPcm)
                 val tail = tailTask.await()
                 val elapsed = SystemClock.elapsedRealtime() - started
@@ -122,7 +123,11 @@ internal data class BeatGrid(val periodMs: Double, val phaseMs: Double, val neur
 
         private class Side(val key: String, val scan: DjScan, val pcm: ShortArray? = null, val size: Int = 0, val rate: Int = 0) {
             suspend fun refine(context: Context): DjScan {
-                val raw = pcm ?: return scan
+    if (lightweight) {
+                cache.put(key, scan)
+                return scan
+            }
+            val raw = pcm ?: return scan
                 val result = mutableListOf<BeatGrid>()
                 var neuralCount = 0
                 for (offset in listOf(0, 30)) {
@@ -159,7 +164,9 @@ internal data class BeatGrid(val periodMs: Double, val phaseMs: Double, val neur
                     Settings.shared.maxSongCacheSize != 0 -> DjSource(resource)
                 else -> error("No seekable audio")
             }
-            var audio = ShortArray(0)
+            // On TV keep only the 5 ms energy envelopes unless cloud analysis was explicitly enabled.
+        var audio: ShortArray? = null
+        var sampleLimit = 0
             var size = 0
             var hz = 0
             val energy = ArrayList<Double>(12000)
@@ -181,16 +188,18 @@ internal data class BeatGrid(val periodMs: Double, val phaseMs: Double, val neur
                     if (hz == 0) {
                         require(rate in 8000..96000)
                         hz = rate
-                        audio = ShortArray(60 * rate)
+                        sampleLimit = 60 * rate
+                    if (needPcm || !lightweight) audio = ShortArray(sampleLimit)
                     }
                     val pcm = samples.asShortBuffer()
                     require(channels in 1..2 && hz == rate)
                     val bassCoeff = 1.0 - exp(-2 * PI * 155 / rate)
                     val midCoeff = 1.0 - exp(-2 * PI * 3000 / rate)
-                    while (pcm.remaining() >= channels && size < audio.size) {
+                    while (pcm.remaining() >= channels && size < sampleLimit) {
                         var x = pcm.get().toDouble()
                         if (channels == 2) x = (x + pcm.get()) / 2
-                        audio[size++] = x.toInt().toShort()
+                        audio?.set(size, x.toInt().toShort())
+                    size++
                         low += (x - low) * bassCoeff
                         upper += (x - upper) * midCoeff
                         bassSum += low * low
@@ -210,7 +219,7 @@ internal data class BeatGrid(val periodMs: Double, val phaseMs: Double, val neur
                             count = 0
                         }
                     }
-                    size < audio.size
+                    size < sampleLimit
                 }
             } finally { remote?.close() }
             require(hz > 0 && size > 8 * hz)
