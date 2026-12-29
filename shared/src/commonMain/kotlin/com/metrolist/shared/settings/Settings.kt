@@ -551,6 +551,15 @@ class Settings(
     var bridgeLyricWeight by preference(700f)
     var bridgeLetterSpacing by preference(-0.5f)
     var bridgeTvFloating by preference(true)
+    var bridgeGlow by preference(true)
+    var bridgeGlowColor by preference("art")
+    var bridgeGlowCustom by preference(0L)
+    private var blockedCastSenders by preference("")
+    fun blockedSenders(): Set<String> = blockedCastSenders.lineSequence().filter(String::isNotBlank).toSet()
+    fun blockSender(id: String, block: Boolean) {
+        if (id.isBlank() || id.any { it == '\r' || it == '\n' }) return
+        blockedCastSenders = (if (block) blockedSenders() + id else blockedSenders() - id).joinToString("\n")
+    }
     var bridgeTvKey by preference(82)
     var bridgeTvHintSeen by preference(false)
     var lyricsTextSize by preference(36f)
@@ -831,6 +840,9 @@ class Settings(
     var listenTogetherBlockedUsers by preference("")
 
     var deviceConnectEnabled by preference(true)
+    var blockIncomingPlayback by preference(false)
+    var syncCastLyrics by preference(true)
+    var syncCastTranslation by preference(true)
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
@@ -1571,6 +1583,8 @@ class Settings(
                     IosCustomFontNameKey,
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
+                "blockIncomingPlayback",
+            "blockedCastSenders",
                     DeviceConnectExperimentalEnabledKey,
                     "deviceConnectDeviceId",
                     "deviceConnectLastUsedDeviceId",

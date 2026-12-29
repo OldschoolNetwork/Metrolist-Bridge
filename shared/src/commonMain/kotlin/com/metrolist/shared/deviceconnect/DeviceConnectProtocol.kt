@@ -30,6 +30,8 @@ object DcMessageTypes {
     const val AUTH_RESULT = "auth_result"
     const val DEVICE_INFO = "device_info"
     const val PLAYBACK = "playback"
+    const val VISUALS = "visuals"
+    const val QR_STEP = "qr_step"
     const val MIX_AUDIO = "mix_audio"
     const val PING = "ping"
     const val PONG = "pong"
@@ -45,7 +47,9 @@ object DcMessageTypes {
             AUTH_RESULT,
             DEVICE_INFO,
             PLAYBACK,
-            MIX_AUDIO,
+        MIX_AUDIO,
+        VISUALS,
+        QR_STEP,
             PING,
             PONG,
             BYE,
@@ -87,6 +91,7 @@ data class IdentityPayload(
     val resolved: Boolean,
     val hasPair: Boolean,
     val supportsCodePairing: Boolean = false,
+    val invitationProof: String = "",
 )
 
 @Serializable
@@ -129,7 +134,26 @@ data class DeviceInfoPayload(
     val supportsPlaybackPitch: Boolean = false,
     val deviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
     val mixScore: Int = 0,
+    val supportsBridgeUi: Boolean = false,
 )
+
+@Serializable
+data class DcVisuals(
+    val sessionId: String,
+    val songId: String,
+    val lyrics: Boolean? = null,
+    val translation: Boolean? = null,
+    val romanization: Boolean? = null,
+    val manual: Boolean? = null,
+    val mixing: Boolean? = null,
+    val nextId: String? = null,
+    val tvLevel: Float? = null,
+    val levelReport: Boolean = false,
+    val durationMs: Int = 0,
+)
+
+@Serializable
+internal data class QrStepPayload(val step: String, val proof: String)
 
 // Negotiated only between two capable Android peers on a paired session.
 // An empty frame is the speaker-ready acknowledgement. PCM is s16le, 48 kHz stereo.
@@ -179,6 +203,8 @@ fun decodePayload(
         DcMessageTypes.PAIR_COMMIT -> DcJson.decodeFromString<PairCommitPayload>(json)
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
+        DcMessageTypes.VISUALS -> DcJson.decodeFromString<DcVisuals>(json)
+        DcMessageTypes.QR_STEP -> DcJson.decodeFromString<QrStepPayload>(json)
         DcMessageTypes.MIX_AUDIO -> DcJson.decodeFromString<MixAudioPayload>(json)
         DcMessageTypes.PLAYBACK -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)

@@ -48,13 +48,14 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
             SettingsChoice("CENTER", stringResource(Res.string.lyrics_text_position_center)),
             SettingsChoice("RIGHT", stringResource(Res.string.lyrics_text_position_right)),
         )
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
     val lyricsAnimationChoices =
         listOf(
             SettingsChoice("Apple", stringResource(Res.string.apple_music_style)),
             SettingsChoice("Braccato", stringResource(Res.string.braccato_style)),
             SettingsChoice("Expressive", stringResource(Res.string.expressive_style)),
-            SettingsChoice("Simple", stringResource(Res.string.simple_style)),
-            SettingsChoice("None", stringResource(Res.string.none)),
+            SettingsChoice("Simple", stringResource(if (tv) Res.string.tv_simple else Res.string.simple_style)),
+            SettingsChoice("None", stringResource(if (tv) Res.string.tv_no_animation else Res.string.none)),
         )
     page(
         id = SettingsPageId.LYRICS,

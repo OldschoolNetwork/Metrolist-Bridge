@@ -11,7 +11,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.settings.DeviceConnectSettingsHost
-import com.metrolist.shared.deviceconnect.BridgeLinkButton
+import com.metrolist.shared.deviceconnect.BridgeLinks
+import com.metrolist.shared.generated.resources.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.launch
 
 @Composable
@@ -22,7 +29,19 @@ internal fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
         if (Settings.shared.deviceConnectEnabled) manager.refreshPairingState()
     }
     return DeviceConnectSettingsHost(
-        bridgeProfile = { BridgeLinkButton() },
+        advancedProfile = { com.metrolist.shared.deviceconnect.BridgeLinkButton() },
+        onTransfer = manager.remote::transferTo,
+        bridgeProfile = {
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(Res.string.bridge_link_tv), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(Res.string.bridge_link_confirm), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { BridgeLinks.showCode() }, modifier = Modifier.align(Alignment.Start)) {
+                        Text(stringResource(Res.string.bridge_link_show))
+                    }
+                }
+            }
+        },
         state = manager.state,
         playbackState = manager.remote.state,
         onEnabledChange = { enabled ->

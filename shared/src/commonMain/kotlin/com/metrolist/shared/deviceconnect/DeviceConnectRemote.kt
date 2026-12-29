@@ -36,6 +36,8 @@ class DeviceConnectRemote(
         },
     private val defaultDeviceId: () -> String? = { null },
     private val useLegacyShuffle: () -> Boolean = { false },
+    private val blockIncoming: () -> Boolean = { false },
+    private val blockedSender: (String) -> Boolean = { false },
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val events = Channel<suspend () -> Unit>(128)
@@ -232,6 +234,18 @@ class DeviceConnectRemote(
         return true
     }
 
+    /** Keep the paired links and discovery alive when the receiver ends playback. */
+    fun endIncoming(session: String, sender: String) {
+        enqueue {
+            val live = state.value
+            if (live.sessionId != session || (live.audioSinkId ?: live.targetId) != localDeviceId()) return@enqueue
+            if (sender != live.targetId && sender !in live.controllerIds) return@enqueue
+            detachedPeers += sender
+            notifyPeersOfStop()
+            endSession(pause = true)
+        }
+    }
+
     fun transferTo(deviceId: String) {
         enqueue {
             preferLocalPlayback = deviceId == localDeviceId()
@@ -341,7 +355,13 @@ class DeviceConnectRemote(
     ) {
         enqueue {
             if (peerId !in peers) return@enqueue
-            when (message.type) {
+            if ((blockedSender(peerId) || (blockIncoming() && peerId != state.value.targetId)) &&
+                    message.type in setOf(DcSyncMessageType.ATTACH, DcSyncMessageType.TRANSFER, DcSyncMessageType.PULL, DcSyncMessageType.COMMAND)
+                ) {
+                    if (!message.auto) sendError(peerId, DcSyncError.NOT_ALLOWED)
+                    return@enqueue
+                }
+                when (message.type) {
                 DcSyncMessageType.ATTACH -> {
                     handleAttach(peerId, message.auto)
                 }
@@ -536,7 +556,7 @@ class DeviceConnectRemote(
             return
         }
         if (!isFollowing) {
-            if (peerId in detachedPeers || isActive || transferBlocked() || port?.snapshot()?.playing != false) return
+            if (blockedSender(peerId) || blockIncoming() || peerId in detachedPeers || isActive || transferBlocked() || port?.snapshot()?.playing != false) return
             if (snapshot.sessionId.isBlank()) return
             beginControlling(peerId, snapshot.sessionId, null)
         }

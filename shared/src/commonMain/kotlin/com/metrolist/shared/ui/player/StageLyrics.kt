@@ -21,6 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Share the existing lyrics request, timing and translated document with the presentation. */
 object StageLyrics {
+    var displayUsers by mutableStateOf(0)
     var player by mutableStateOf<PlayerViewModel?>(null)
         private set
 

@@ -33,7 +33,7 @@ internal object StageCast {
         if (com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.remote.state.value.audioSinkId == null) StageAudio.stop()
     }
 
-    fun start(service: MusicService, scope: CoroutineScope, device: CastDevice) {
+    fun start(service: MusicService, scope: CoroutineScope, device: CastDevice, retry: Boolean = false) {
         val mixRemote = com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.remote
         if (mixRemote.state.value.audioSinkId != null) mixRemote.transferTo(com.metrolist.android.deviceconnect.AndroidDeviceConnect.manager.state.value.localDeviceId)
         val previous = operation
@@ -49,6 +49,7 @@ internal object StageCast {
             var encoder: StageEncoder? = null
             var remote: StageReceiver? = null
             var error: CastError? = null
+            var started = false
             try {
                 val (local, receiver) = withContext(Dispatchers.IO) {
                     val ip = InetAddress.getAllByName(device.host)
@@ -62,9 +63,9 @@ internal object StageCast {
                     source to ip
                 }
                 val model = device.model?.takeIf { it.isNotBlank() } ?: device.name
-                val compact = model.contains("Chromecast", ignoreCase = true) &&
+                val compact = retry || model.contains("Chromecast", ignoreCase = true) &&
                     !model.contains("Google TV", ignoreCase = true) && !model.contains("Ultra", ignoreCase = true)
-                withContext(Dispatchers.IO) { server = StageHls(local, receiver, compact) }
+                withContext(Dispatchers.IO) { server = StageHls(local, receiver, compact, master = if (retry) model.contains("Chromecast", true) else !compact) }
                 val hls = checkNotNull(server)
                 val stream = StageEncoder(service,hls,compact).also { encoder = it }
                 // An existing Cast handoff owns the remote clock. End it before
@@ -105,7 +106,11 @@ internal object StageCast {
                         withTimeout(if (compact) 25000L else 15000L) { while (!hls.ready) delay(70) }
                         withTimeout(if (compact) 36000L else 24000L) { cast.open(hls.url,service.applicationInfo.loadLabel(service.packageManager).toString()) }
                         ensureActive()
-                        val levelsJob = launch { for (level in levels) cast.volume(level) }
+                        val startup = launch {
+                        delay(18_000)
+                        if (!started && generation == stamp) kotlin.error("Cast receiver did not start playback")
+                    }
+                    val levelsJob = launch { for (level in levels) cast.volume(level) }
                         var playingOnTV: Boolean? = null
                         try {
                             // StageReceiver provides transport state only. CastState.isConnected
@@ -120,14 +125,16 @@ internal object StageCast {
                                     if (playingOnTV == true) service.player.pause()
                                     if (status.isPlaying) {
                                         if (playingOnTV == false) service.player.resume()
-                                        playingOnTV = true
+                                        started = true
+                                    playingOnTV = true
                                         Log.i("MetrolistTV", "Receiver playing live video")
                                     } else if (playingOnTV != null) {
                                         playingOnTV = false
                                     }
                                 }
                             }
-                        } finally { levelsJob.cancel() }
+                            if (!started && generation == stamp) throw java.io.IOException("Cast ended before playback")
+                    } finally { startup.cancel(); levelsJob.cancel() }
                     } finally {
                         monitor.cancel()
                         history.cancel()
@@ -156,6 +163,12 @@ internal object StageCast {
                 encoder?.close()
                 server?.close()
                 remote?.close()
+                if (error != null && !started && !retry && generation == stamp && isActive &&
+                    Settings.shared.castEnabled && Settings.shared.bridgeCastVideo) {
+                    Log.i("MetrolistTV", "Retrying live Cast with 720p compatibility playlist")
+                    operation = null
+                    start(service, scope, device, retry = true)
+                }
             }
         }
     }

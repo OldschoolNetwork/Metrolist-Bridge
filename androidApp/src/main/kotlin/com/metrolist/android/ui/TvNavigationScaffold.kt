@@ -7,6 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.LaunchedEffect
+import com.metrolist.shared.generated.resources.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,37 +106,35 @@ internal fun TvNavigationScaffold(
         if (showSignIn) add(TvAction(stringResource(Res.string.sign_in), MetrolistIcons.Outlined.AccountCircle, Screen.Login))
         add(TvAction(stringResource(Res.string.settings), MetrolistIcons.Outlined.Settings, Screen.Settings))
     }
-    if (visible && com.metrolist.shared.settings.Settings.shared.bridgeTvFloating) {
+    if (com.metrolist.shared.settings.Settings.shared.bridgeTvFloating && (visible || onOpenPlayer != null)) {
         Box(modifier) {
-            Box(Modifier.fillMaxSize().padding(top = 76.dp)) {
+            Box(Modifier.fillMaxSize().padding(top = if (visible) 0.dp else 76.dp)) {
                 CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
             }
             TvFloatingDock(
                 contentFocus = contentFocusRequester,
                 playerFocus = bottomExitFocusRequester, expand = onOpenPlayer,
             ) {
-                actions.filter { it.screen != null }.forEachIndexed { index, item ->
+                if (visible) actions.take(items.size).forEachIndexed { index, item ->
                     val screen = checkNotNull(item.screen)
                     val chosen = screen == selectedScreen || (index == 0 && items.none { it.key == selectedScreen })
                     val pill = RoundedCornerShape(50)
-                    val fg = if (chosen) colors.onPrimary else colors.onSurface
+                    var hot by remember { mutableStateOf(false) }
+                val fg = if (hot) androidx.compose.ui.graphics.Color.Black else if (chosen) colors.onPrimary else colors.onSurface
                     Row(
                         Modifier.then(if (chosen) Modifier.focusRequester(selectedItemFocusRequester) else Modifier)
                             .focusProperties { down = contentFocusRequester }
-                            .tvFocusHighlight(shape = pill, scale = 1.03f)
-                            .background(if (chosen) colors.primary else androidx.compose.ui.graphics.Color.Transparent, pill)
+                            .onFocusChanged { hot = it.isFocused }.clip(pill)
+                            .background(if (hot) androidx.compose.ui.graphics.Color(0xffe6e6eb) else if (chosen) colors.primary else androidx.compose.ui.graphics.Color.Transparent, pill)
                             .then(if (screen == Screen.Search) searchModifier else Modifier)
-                            .clickable { onSelect(screen) }.semantics { selected = chosen }
+                            .clickable(interactionSource = null, indication = null) { onSelect(screen) }.semantics { selected = chosen }
                             .padding(horizontal = 13.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (index < items.size) {
-                            Text(item.label, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1)
-                        } else {
-                            Icon(item.icon, item.label, Modifier.size(21.dp), tint = fg)
-                        }
+                        Text(item.label, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1)
                     }
                 }
+                if (visible) TvAccountActions(selectedScreen == Screen.Home, contentFocusRequester, onSelect)
             }
         }
         return
@@ -145,9 +148,10 @@ internal fun TvNavigationScaffold(
         label = "TV navigation width",
     )
     Box(modifier.clipToBounds()) {
-        Box(Modifier.fillMaxSize().offset(x = if (visible) width else 0.dp)) {
+        Box(Modifier.fillMaxSize().padding(top = if (onOpenPlayer != null) 76.dp else 0.dp).offset(x = if (visible) width else 0.dp)) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
         }
+        if (onOpenPlayer != null) TvFloatingDock(contentFocusRequester, bottomExitFocusRequester, onOpenPlayer)
         if (!visible) return@Box
         Box(
             Modifier.offset(x = width - WideNavigationRailExpandedWidth).width(WideNavigationRailExpandedWidth).fillMaxHeight()
@@ -168,12 +172,12 @@ internal fun TvNavigationScaffold(
                         val active = selectedScreen == action.screen
                         var focused by remember { mutableStateOf(false) }
                         val foreground = when {
-                            focused -> colors.onPrimary
+                            focused -> androidx.compose.ui.graphics.Color.Black
                             active -> colors.primary
                             else -> colors.onSurfaceVariant
                         }
                         val background = when {
-                            focused -> colors.primary
+                            focused -> androidx.compose.ui.graphics.Color(0xffe6e6eb)
                             active -> colors.primary.copy(alpha = .14f)
                             else -> Color.Transparent
                         }
@@ -213,6 +217,82 @@ internal fun TvNavigationScaffold(
                     }
                 }
             }
+        }
+    }
+}
+
+internal object TvHomeRefresh {
+    val requests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    var refreshing by mutableStateOf(false)
+}
+
+@Composable
+private fun TvAccountActions(home: Boolean, content: FocusRequester, select: (Screen) -> Unit) {
+    val auth = remember { com.metrolist.shared.auth.AuthManager() }
+    var open by remember { mutableStateOf(false) }
+    val avatar = remember { FocusRequester() }
+    val first = remember { FocusRequester() }
+    val colors = MaterialTheme.colorScheme
+    if (home) {
+        var hot by remember { mutableStateOf(false) }
+        val tint = if (hot) Color.Black else colors.onSurface
+        Box(Modifier.size(42.dp).focusProperties { down = content }
+            .onFocusChanged { hot = it.isFocused }.clip(CircleShape)
+            .background(if (hot) Color(0xffe6e6eb) else Color.Transparent)
+            .clickable(interactionSource = null, indication = null) {
+                if (!TvHomeRefresh.refreshing) TvHomeRefresh.requests.tryEmit(Unit)
+            }, contentAlignment = Alignment.Center) {
+            if (TvHomeRefresh.refreshing) CircularProgressIndicator(Modifier.size(18.dp), color = tint, strokeWidth = 2.dp)
+            else Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.refresh), Modifier.size(22.dp), tint = tint)
+        }
+    }
+    Box {
+        @Composable fun picture(size: Int) {
+            val image = auth.accountThumbnail
+            if (!auth.isLoggedIn || image.isBlank()) {
+                Icon(MetrolistIcons.Outlined.AccountCircle, stringResource(Res.string.account), Modifier.size(size.dp), tint = colors.primary)
+            } else {
+                coil3.compose.AsyncImage(model = image, contentDescription = stringResource(Res.string.account),
+                    modifier = Modifier.size(size.dp).clip(CircleShape),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
+        }
+        IconButton(onClick = { open = true }, modifier = Modifier.size(44.dp).focusRequester(avatar)
+            .focusProperties { down = content }.tvFocusHighlight(CircleShape)) { picture(34) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false },
+            modifier = Modifier.width(264.dp), offset = androidx.compose.ui.unit.DpOffset(0.dp, 10.dp),
+            shape = RoundedCornerShape(24.dp), containerColor = colors.surfaceContainerHigh, shadowElevation = 3.dp) {
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { first.requestFocus() }
+            }
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                picture(42)
+                Column {
+                    Text(auth.accountName.ifBlank { "Metrolist" }, style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (auth.accountChannelHandle.isNotBlank()) Text(auth.accountChannelHandle,
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            @Composable fun entry(label: String, icon: ImageVector, screen: Screen, initial: Boolean = false) {
+                var focused by remember { mutableStateOf(false) }
+                    val ink = if (focused) Color.Black else colors.onSurface
+                    DropdownMenuItem(text = { Text(label, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(icon, null, Modifier.size(22.dp), tint = ink) },
+                    onClick = { open = false; select(screen) },
+                    modifier = Modifier.padding(horizontal = 9.dp).then(if (initial) Modifier.focusRequester(first) else Modifier)
+                        .onFocusChanged { focused = it.isFocused }.clip(RoundedCornerShape(14.dp))
+                            .background(if (focused) Color(0xffe6e6eb) else Color.Transparent))
+            }
+            entry(stringResource(Res.string.device_connect_title), MetrolistIcons.Outlined.Devices,
+                Screen.SettingsPage(SettingsPageId.DEVICE_CONNECT), true)
+            entry(stringResource(Res.string.settings), MetrolistIcons.Outlined.Settings, Screen.Settings)
+
+            if (auth.isLoggedIn) entry(stringResource(Res.string.switch_youtube_channel), MetrolistIcons.Outlined.AccountCircle, Screen.SwitchChannel)
+            else entry(stringResource(Res.string.sign_in), MetrolistIcons.Outlined.AccountCircle, Screen.Login)
         }
     }
 }

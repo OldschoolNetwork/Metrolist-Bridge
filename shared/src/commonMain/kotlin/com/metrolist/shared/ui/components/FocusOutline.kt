@@ -42,6 +42,7 @@ fun FocusOutlineProvider(
     enabled: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
     val fallback = LocalIndication.current
     val colors = MaterialTheme.colorScheme
     val inputModeManager = LocalInputModeManager.current
@@ -49,9 +50,9 @@ fun FocusOutlineProvider(
     val color = rememberUpdatedState(colors.primary)
     val contrastColor = rememberUpdatedState(colors.onPrimary)
     val indication =
-        remember(enabled, fallback, inputModeManager) {
+        remember(enabled, fallback, inputModeManager, tv) {
             if (enabled) {
-                FocusOutlineIndication(color, contrastColor, inputModeManager)
+                FocusOutlineIndication(color, contrastColor, inputModeManager, tv)
             } else {
                 fallback
             }
@@ -74,12 +75,18 @@ fun Modifier.focusOutline(
             colors.onPrimary
         }
     val inputModeManager = LocalInputModeManager.current
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
     var targetFocused by remember { mutableStateOf(false) }
     return onFocusChanged { targetFocused = it.isFocused }
         .drawWithContent {
-            drawContent()
-            if ((focused ?: targetFocused) && inputModeManager.inputMode == InputMode.Keyboard) {
-                drawFocusOutline(shape, color, contrastColor, borderWidth)
+            val active = (focused ?: targetFocused) && inputModeManager.inputMode == InputMode.Keyboard
+            if (tv && active) {
+                drawOutline(shape.createOutline(size, layoutDirection, this), Color(0xffe6e6eb))
+                drawContent()
+            }
+            else {
+                drawContent()
+                if (active) drawFocusOutline(shape, color, contrastColor, borderWidth)
             }
         }
 }
@@ -105,9 +112,10 @@ private data class FocusOutlineIndication(
     val color: State<Color>,
     val contrastColor: State<Color>,
     val inputModeManager: InputModeManager,
+    val tv: Boolean,
 ) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
-        FocusOutlineIndicationNode(interactionSource, color, contrastColor, inputModeManager)
+        FocusOutlineIndicationNode(interactionSource, color, contrastColor, inputModeManager, tv)
 }
 
 private class FocusOutlineIndicationNode(
@@ -115,6 +123,7 @@ private class FocusOutlineIndicationNode(
     private val color: State<Color>,
     private val contrastColor: State<Color>,
     private val inputModeManager: InputModeManager,
+    private val tv: Boolean,
 ) : Modifier.Node(),
     DrawModifierNode {
     private val focusInteractions = mutableSetOf<FocusInteraction.Focus>()
@@ -142,6 +151,11 @@ private class FocusOutlineIndicationNode(
     }
 
     override fun ContentDrawScope.draw() {
+        if (tv && focusInteractions.isNotEmpty() && inputModeManager.inputMode == InputMode.Keyboard) {
+            drawTvFocus(if (size.height <= 60.dp.toPx() && size.width == size.height)
+                androidx.compose.foundation.shape.CircleShape else shape)
+            return
+        }
         drawContent()
         if (pressInteractions.isNotEmpty()) {
             drawRoundRect(color.value.copy(alpha = 0.18f), cornerRadius = CornerRadius(12.dp.toPx()))
@@ -150,4 +164,22 @@ private class FocusOutlineIndicationNode(
             drawFocusOutline(shape, color.value, contrastColor.value)
         }
     }
+}
+
+// Keep cover artwork intact. A short control gets a white surface with dark glyphs.
+// This layer is allocated only for the focused control, never for a whole rail.
+private fun ContentDrawScope.drawTvFocus(shape: Shape) {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    if (size.height > 64.dp.toPx()) {
+        drawOutline(outline, Color(0xffe6e6eb))
+        drawContent()
+        return
+    }
+    drawOutline(outline, Color(0xffe6e6eb))
+    val paint = androidx.compose.ui.graphics.Paint().apply {
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xff16171b))
+    }
+    val canvas = drawContext.canvas
+    canvas.saveLayer(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size), paint)
+    try { drawContent() } finally { canvas.restore() }
 }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -101,6 +102,9 @@ import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.DeviceConnectSettingsHost
 import com.metrolist.shared.deviceconnect.BridgeLinkButton
+import com.metrolist.shared.deviceconnect.BridgeLinks
+import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -115,7 +119,9 @@ fun PlayerDeviceConnectSheet(
     val playerConnection = LocalPlayerConnection.current
     var mirror by remember { mutableStateOf(false) }
     val presentation = playerConnection?.presentationService
-    if (mirror && presentation != null) {
+    if (mirror && TvDisplayRoute.name.value != null) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { mirror = false; onDismissRequest() }
+    } else if (mirror && presentation != null) {
         val activity = androidx.activity.compose.LocalActivity.current
         androidx.compose.runtime.DisposableEffect(activity) {
             val previous = activity?.requestedOrientation
@@ -127,7 +133,8 @@ fun PlayerDeviceConnectSheet(
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                com.metrolist.android.playback.StageScreen(presentation)
+com.metrolist.android.playback.StageScreen(presentation)
+                MirrorWakePolicy()
             }
         }
         return
@@ -180,17 +187,38 @@ fun PlayerDeviceConnectSheet(
                 }
             }
         }
+        val sessionId = playbackState.sessionId
+        val local = state.localDeviceId
+        val sender = if (playbackState.audioSinkId == local) playbackState.targetId else playbackState.controllerIds.firstOrNull()
+        if (sessionId != null && sender != null && sender != local &&
+            (playbackState.audioSinkId ?: playbackState.targetId) == local) {
+            val label = state.peers.firstOrNull { it.id == sender }?.name?.removePrefix("♫ ") ?: sender
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                FilledTonalButton(onClick = { manager.remote.endIncoming(sessionId, sender); onDismissRequest() }) {
+                    Text(stringResource(Res.string.bridge_end_sender, label))
+                }
+                TextButton(onClick = {
+                    Settings.shared.blockSender(sender, true)
+                    manager.remote.endIncoming(sessionId, sender)
+                    onDismissRequest()
+                }) { Text(stringResource(Res.string.bridge_block_sender, label)) }
+            }
+        }
         val target = state.peers.firstOrNull { it.id == (playbackState.audioSinkId ?: playbackState.targetId) }
         if (target != null && playerConnection != null) {
-            Text(target.name.removePrefix("♫ "), color = MaterialTheme.colorScheme.primary,
+            val systemVolume = com.metrolist.android.playback.TvVolume
+                val tvVolume by systemVolume.level.collectAsState()
+                Text(target.name.removePrefix("♫ "), color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium)
             val volume by playerConnection.volume.collectAsState()
             var slider by remember(target.id) { mutableStateOf<Float?>(null) }
             val label = stringResource(Res.string.volume)
             Slider(
-                value = slider ?: volume.coerceIn(0f, 1f),
+                value = slider ?: tvVolume ?: volume.coerceIn(0f, 1f),
                 onValueChange = { slider = it },
-                onValueChangeFinished = { slider?.let { playerConnection.setVolume(it) }; slider = null },
+                onValueChangeFinished = { slider?.let { value -> systemVolume.change?.invoke(value) ?: playerConnection.setVolume(value) }; slider = null },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { contentDescription = label },
             )
         }
@@ -240,7 +268,8 @@ fun PlayerDeviceConnectSheet(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         runCatching {
-                            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
+                            TvDisplayRoute.requestWireless()
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
                         }.onFailure { android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show() }
                     }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.bridge_wireless)) }
                     FilledTonalButton(onClick = { mirror = true }, enabled = presentation != null,
@@ -507,10 +536,9 @@ fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
     return DeviceConnectSettingsHost(
         tvInstaller = if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))
             null else ({ com.metrolist.android.ui.TvInstallerCard() }),
-        bridgeProfile = {
-            BridgeLinkButton()
-            if (com.metrolist.shared.ui.LocalIsTv.current) com.metrolist.android.ui.TvPlayerShortcut()
-        },
+        onTransfer = manager.remote::transferTo,
+        bridgeProfile = { LinkHero() },
+        advancedProfile = { BridgeLinkButton() },
         state = manager.state,
         playbackState = manager.remote.state,
         permissionRequired = !permissionGranted && requiredPermission != null,
@@ -531,4 +559,70 @@ fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
         onCancelPairing = manager::rejectPairing,
         onForget = { id -> scope.launch { manager.forget(id) } },
     )
+}
+
+
+@Composable
+private fun MirrorWakePolicy() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return
+    val initial = remember(window) { window.attributes.screenBrightness }
+    var lastInput by remember(window) { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+    androidx.compose.runtime.DisposableEffect(window) {
+        val previous = view.keepScreenOn
+        view.keepScreenOn = true
+        val touch = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+            lastInput = android.os.SystemClock.elapsedRealtime()
+        }
+        view.viewTreeObserver.addOnGlobalFocusChangeListener(touch)
+        onDispose {
+            view.keepScreenOn = previous
+            if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnGlobalFocusChangeListener(touch)
+            window.attributes = window.attributes.apply { screenBrightness = initial }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(window, lastInput) {
+        window.attributes = window.attributes.apply { screenBrightness = initial }
+        kotlinx.coroutines.delay(45_000)
+        window.attributes = window.attributes.apply { screenBrightness = .015f }
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().pointerInput(window) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent()
+                lastInput = android.os.SystemClock.elapsedRealtime()
+            }
+        }
+    })
+}
+
+@Composable
+private fun LinkHero() {
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
+    val colors = MaterialTheme.colorScheme
+    val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    androidx.compose.material3.Surface(
+        color = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable fun action() {
+                androidx.compose.material3.Button(onClick = {
+                    if (tv) BridgeLinks.showCode() else BridgeLinks.launchScanner = true
+                }, modifier = if (tv) Modifier.tvFocusHighlight(pill) else Modifier) {
+                    Icon(MetrolistIcons.Outlined.Devices, null, Modifier.size(20.dp))
+                    Text(stringResource(if (tv) Res.string.bridge_link_show else Res.string.bridge_scan), Modifier.padding(start = 8.dp))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (tv) Res.string.bridge_link_tv else Res.string.bridge_link_method),
+                    style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(if (tv) Res.string.bridge_link_confirm else Res.string.bridge_link_details),
+                    style = MaterialTheme.typography.bodyMedium)
+                if (!tv) action()
+            }
+            if (tv) action()
+        }
+    }
 }

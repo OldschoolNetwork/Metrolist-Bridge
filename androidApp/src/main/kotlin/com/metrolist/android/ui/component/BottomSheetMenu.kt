@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.component
 
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -155,11 +156,11 @@ fun AdaptiveModalBottomSheet(
     } else {
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
-            modifier = modifier.ignoreHeldActivationRelease(),
+            modifier = modifier.ignoreHeldActivationRelease().clip(shape).background(containerColor).ambientGlow(),
             sheetState = sheetState,
             sheetMaxWidth = sheetMaxWidth,
             shape = shape,
-            containerColor = containerColor,
+            containerColor = if (com.metrolist.shared.ui.theme.LocalAmbientGlow.current != null) Color.Transparent else containerColor,
             contentColor = contentColor,
             tonalElevation = tonalElevation,
             scrimColor = scrimColor,

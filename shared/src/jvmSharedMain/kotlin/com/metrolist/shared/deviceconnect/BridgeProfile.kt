@@ -90,14 +90,21 @@ object BridgeProfile {
         }
     }
 
-    suspend fun receive(address: String, code: String, destination: File) {
+    suspend fun receive(
+        address: String, code: String, destination: File,
+        onReady: suspend () -> Unit = {},
+        cancelled: () -> Boolean = { false },
+        onReceiving: suspend () -> Unit = {},
+    ) {
         ServerSocket().use { listener ->
             listener.reuseAddress = true
             listener.bind(InetSocketAddress(local(address), PORT), 1)
-            listener.soTimeout = 750
+            listener.soTimeout = 500
+            onReady()
             val end = System.nanoTime() + 180_000_000_000L
             while (System.nanoTime() < end) {
                 currentCoroutineContext().ensureActive()
+                if (cancelled()) return
                 val socket = try { listener.accept() } catch (_: java.net.SocketTimeoutException) { continue }
                 socket.use {
                     require(it.inetAddress.isSiteLocalAddress)
@@ -106,6 +113,7 @@ object BridgeProfile {
                     require(input.readInt() == MAGIC)
                     val length = input.readInt()
                     require(length in 49..MAX)
+                    onReceiving()
                     val bytes = ByteArray(length)
                     input.readFully(bytes)
                     currentCoroutineContext().ensureActive()

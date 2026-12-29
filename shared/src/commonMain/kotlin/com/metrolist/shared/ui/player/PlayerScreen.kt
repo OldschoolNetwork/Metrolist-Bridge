@@ -7,6 +7,7 @@
 
 package com.metrolist.shared.ui.player
 
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
@@ -1062,7 +1063,7 @@ fun PlayerScreen(
     LaunchedEffect(currentSong?.appleMusicAnimatedCoverUrl) {
         canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
-    val playerBackground = if (isTv) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle
+    val playerBackground = if (isTv || com.metrolist.shared.ui.theme.LocalAmbientGlow.current != null) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
     val lyricsFullscreen = uiState.isLyricsVisible && uiState.isLyricsExpanded
@@ -1472,7 +1473,7 @@ fun PlayerScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .background(backgroundColor),
+                                .background(if (com.metrolist.shared.ui.theme.LocalAmbientGlow.current != null) Color.Black else backgroundColor).ambientGlow(),
                     )
 
                     if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {
@@ -1688,6 +1689,8 @@ fun PlayerScreen(
                         } else if (useLandscapeLayout) {
                             if (useTabletLayout || landscapeQueueVisible) {
                                 TabletPlayerContent(
+                                    tvIdleAllowed = isTv && contentActive && bottomSheetState.isSettledExpanded &&
+                                        !queueOpen && !landscapeQueueVisible && !showLyricsMenu && !showPlayerMenu,
                                     viewModel = viewModel,
                                     artworkOverlay = artworkOverlay,
                                     onToggleFullscreen = onToggleFullscreen,

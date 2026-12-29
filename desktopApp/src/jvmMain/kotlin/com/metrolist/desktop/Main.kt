@@ -1030,6 +1030,7 @@ private fun runDesktopApp(args: Array<String>) {
         System.setProperty("org.bytedeco.javacpp.cachedir", File(XdgUtils.getXdgCacheHome(), "javacpp").path)
     }
     if (!DesktopSingleInstance.acquire(args)) return
+    XdgUtils.prepareBridgeProfile()
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)

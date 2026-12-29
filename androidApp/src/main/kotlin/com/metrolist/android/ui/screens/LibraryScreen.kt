@@ -792,7 +792,7 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        ScrollingAddButton(
+        if (!LocalIsTv.current) ScrollingAddButton(
             label = stringResource(Res.string.new_playlist),
             onClick = { showNewPlaylistMenu = true },
             state = rememberScrollingFabState(activeLibraryGridState),

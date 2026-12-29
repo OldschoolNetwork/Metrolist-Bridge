@@ -59,9 +59,10 @@ class TvReceiverService : Service() {
             .setContentTitle("Metrolist · Device Connect")
             .setContentText(android.os.Build.MODEL)
             .setOngoing(true)
-        packageManager.getLeanbackLaunchIntentForPackage(packageName)?.let {
-            notification.setContentIntent(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE))
-        }
+        val openPlayer = Intent(this, com.metrolist.android.MainActivity::class.java)
+            .setAction(MusicService.ACTION_OPEN_PLAYER)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        notification.setContentIntent(PendingIntent.getActivity(this, 0, openPlayer, PendingIntent.FLAG_IMMUTABLE))
         startForeground(28451, notification.build())
         scope.launch {
             try {

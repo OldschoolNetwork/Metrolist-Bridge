@@ -121,6 +121,7 @@ internal data class DevicePair(
     val accountFingerprint: String,
     val anonymous: Boolean,
     val secret: ByteArray,
+    val qrLinked: Boolean = false,
     val peerDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
 ) {
     override fun equals(other: Any?): Boolean {
@@ -129,6 +130,7 @@ internal data class DevicePair(
 
         other as DevicePair
 
+        if (qrLinked != other.qrLinked) return false
         if (anonymous != other.anonymous) return false
         if (peerDeviceId != other.peerDeviceId) return false
         if (peerDeviceName != other.peerDeviceName) return false
@@ -141,7 +143,7 @@ internal data class DevicePair(
     }
 
     override fun hashCode(): Int {
-        var result = anonymous.hashCode()
+        var result = anonymous.hashCode() * 31 + qrLinked.hashCode()
         result = 31 * result + peerDeviceId.hashCode()
         result = 31 * result + peerDeviceName.hashCode()
         result = 31 * result + peerModel.hashCode()
@@ -168,7 +170,19 @@ private data class StoredDevicePair(
     val secret: String,
     val peerDeviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
     val usageCount: Long = 0,
+    val qrLinked: Boolean = false,
 )
+
+// Called only for a locally approved QR profile import, never for ordinary backups.
+// Carry just the verified sender across the guest-to-account transition.
+fun retainQrSender(peerId: String, previous: AccountIdentitySnapshot) {
+    val store = DevicePairStore()
+    val sender = store.find(peerId, previous)?.takeIf { it.qrLinked } ?: return
+    val current = AccountIdentity.snapshot()
+    if (!current.resolved || (current.fingerprint == previous.fingerprint && current.anonymous == previous.anonymous)) return
+    store.save(peerId, sender.peerDeviceName, sender.peerModel, current, sender.secret, sender.peerDeviceType, qrLinked = true)
+    store.forget(peerId, previous)
+}
 
 internal class DevicePairStore(
     private val settings: Settings = Settings.shared,
@@ -193,6 +207,7 @@ internal class DevicePairStore(
         identity: AccountIdentitySnapshot,
         secret: ByteArray,
         peerDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
+        qrLinked: Boolean = false,
     ) {
         require(isValidDeviceId(peerDeviceId)) { "invalid peer device id" }
         require(identity.resolved) { "unresolved account identity" }
@@ -212,6 +227,7 @@ internal class DevicePairStore(
                 accountFingerprint = identity.fingerprint,
                 anonymous = identity.anonymous,
                 secret = secret.toBase64(),
+                qrLinked = qrLinked,
                 usageCount = existing?.usageCount ?: 0,
                 peerDeviceType =
                     if (peerDeviceType == DeviceConnectDeviceType.UNKNOWN) {
@@ -368,6 +384,7 @@ private fun StoredDevicePair.toDevicePair(): DevicePair? =
             accountFingerprint = accountFingerprint,
             anonymous = anonymous,
             secret = decodedSecret,
+            qrLinked = qrLinked,
             peerDeviceType = DeviceConnectDeviceType.fromWireName(peerDeviceType),
         )
     }.getOrNull()

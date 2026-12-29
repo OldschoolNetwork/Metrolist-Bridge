@@ -99,6 +99,34 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             ) { id ->
                 settings.themeMode = ThemeMode.valueOf(id)
             }
+            if (selectedThemeMode == ThemeMode.PURE_BLACK && !tvLayout && host.platform == SettingsPlatform.ANDROID) {
+                switch(id = "bridgeGlow", title = stringResource(Res.string.bridge_glow),
+                    checked = settings.bridgeGlow) { settings.bridgeGlow = it }
+                if (settings.bridgeGlow) {
+                    val glowChoices = listOf(
+                        SettingsChoice("art", stringResource(Res.string.bridge_glow_art)),
+                        SettingsChoice("white", stringResource(Res.string.bridge_glow_white)),
+                        SettingsChoice("blue", stringResource(Res.string.bridge_glow_blue)),
+                        SettingsChoice("pink", stringResource(Res.string.bridge_glow_pink)),
+                        SettingsChoice("amber", stringResource(Res.string.bridge_glow_amber)),
+                        SettingsChoice("green", stringResource(Res.string.bridge_glow_green)),
+                        SettingsChoice("custom", stringResource(Res.string.bridge_glow_custom)),
+                    )
+                    choice(id = "bridgeGlowColor", title = stringResource(Res.string.bridge_glow_color),
+                        valueLabel = glowChoices.firstOrNull { it.id == settings.bridgeGlowColor }?.label,
+                        choices = glowChoices, selectedChoiceId = settings.bridgeGlowColor) { settings.bridgeGlowColor = it }
+                    if (settings.bridgeGlowColor == "custom") {
+                        custom(id = "bridgeGlowCustom", title = stringResource(Res.string.bridge_glow_custom)) {
+                            ThemeSeedColorSetting(
+                                title = stringResource(Res.string.bridge_glow_custom),
+                                description = stringResource(Res.string.settings_theme_color_description),
+                                selectedValue = settings.bridgeGlowCustom,
+                                onColorSelected = { settings.bridgeGlowCustom = it },
+                            )
+                        }
+                    }
+                }
+            }
             val appIconChoices = host.hostChoices[SettingsHostChoice.APP_ICON].orEmpty()
             if (appIconChoices.isNotEmpty()) {
                 val selectedIconLabel = appIconChoices.firstOrNull { it.id == settings.appIcon }?.label
@@ -470,6 +498,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         description = stringResource(Res.string.tv_navigation_description),
                         checked = settings.bridgeTvFloating,
                     ) { settings.bridgeTvFloating = it }
+                val keys = listOf(82 to "Menu ☰", 165 to "Info ⓘ", 183 to "🔴", 184 to "🟢", 185 to "🟡", 186 to "🔵")
+                choice(
+                    id = "bridgeTvKey",
+                    title = stringResource(Res.string.shortcut_toggle_expanded),
+                    valueLabel = keys.firstOrNull { it.first == settings.bridgeTvKey }?.second,
+                    choices = keys.map { SettingsChoice(it.first.toString(), it.second) },
+                    selectedChoiceId = settings.bridgeTvKey.toString(),
+                ) { settings.bridgeTvKey = it.toInt() }
                 } else {
                     switch(
                         id = "slimNavigation",

@@ -26,6 +26,9 @@ internal fun DesktopBridgeLinkHost() {
         manager = DesktopDeviceConnect.manager,
         directory = File(System.getProperty("user.home"), ".metrolist/bridge-transfer"),
         backup = { DesktopBackupRestoreManager.backup(it).getOrThrow() },
+        restoreLinked = { file, _ -> withContext(Dispatchers.IO) {
+            DesktopBackupRestoreManager.stageRestoreAndRestart(file) { file.delete() }.getOrThrow()
+        } },
         restore = { file -> withContext(Dispatchers.IO) {
             DesktopBackupRestoreManager.stageRestoreAndRestart(file) { file.delete() }.getOrThrow()
         } },

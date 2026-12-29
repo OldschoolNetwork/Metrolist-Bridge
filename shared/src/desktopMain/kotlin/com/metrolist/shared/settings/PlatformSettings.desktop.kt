@@ -567,7 +567,7 @@ private fun migrateLegacyPreferences(
     settingsFile: File,
 ) {
     // Global preferences belong to the installed copy; a portable copy must not import or clear its credentials.
-    if (PortableMode.directory != null) return
+    if (PortableMode.directory != null || XdgUtils.separateProfile) return
     val root = Preferences.userRoot()
     val legacyNodes =
         listOf(

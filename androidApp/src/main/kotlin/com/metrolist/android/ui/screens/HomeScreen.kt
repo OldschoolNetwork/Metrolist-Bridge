@@ -106,6 +106,7 @@ import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.HomeShelf
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.tv.RequestTvFocus
+import com.metrolist.android.ui.TvHomeRefresh
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.wrapped.WrappedHomeCard
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -210,7 +211,20 @@ fun HomeScreen(
     val topPadding = tabContentTopPadding()
 
     val initialTvFocusRequester = remember { FocusRequester() }
-    RequestTvFocus(initialTvFocusRequester, enabled = rootActive && !showTopRefreshIndicator)
+    RequestTvFocus(initialTvFocusRequester, enabled = rootActive)
+    if (isTv && rootActive) {
+        androidx.compose.runtime.SideEffect { TvHomeRefresh.refreshing = showTopRefreshIndicator }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { TvHomeRefresh.refreshing = false } }
+        LaunchedEffect(viewModel, listState) {
+            TvHomeRefresh.requests.collect {
+                if (!isRefreshing && !TvHomeRefresh.refreshing) {
+                    isRefreshing = true
+                    viewModel.shared.refresh { isRefreshing = false }
+                    listState.scrollToItem(0)
+                }
+            }
+        }
+    }
 
     fun shuffleHomeContent() {
         if (playerConnection == null) {
@@ -292,28 +306,11 @@ fun HomeScreen(
                     .focusRestorer(),
             header = { horizontalShelves ->
                 item(key = "bridge_wave") {
-                    if (com.metrolist.shared.settings.Settings.shared.bridgeWaveEnabled) WaveCard() else PersonalMixCard()
-                }
-                if (isTv) {
-                    item(key = "tv_refresh") {
-                        Button(
-                            onClick = {
-                                isRefreshing = true
-                                viewModel.shared.refresh { isRefreshing = false }
-                            },
-                            enabled = rootActive && !showTopRefreshIndicator,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .focusRequester(initialTvFocusRequester)
-                                    .tvFocusHighlight(),
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            Text(stringResource(if (showTopRefreshIndicator) Res.string.refreshing else Res.string.refresh))
-                        }
+                    val focus = if (isTv) Modifier.focusRequester(initialTvFocusRequester) else Modifier
+                        if (com.metrolist.shared.settings.Settings.shared.bridgeWaveEnabled) WaveCard(modifier = focus)
+                        else PersonalMixCard(modifier = focus)
                     }
-                }
-                when {
+                    when {
                     uiState.showLoadingPlaceholder -> {
                         item(key = "home_loading") {
                             if (isTv) Text(sharedText.loading, Modifier.padding(24.dp)) else HomeLoadingPlaceholder(horizontalShelves = horizontalShelves)

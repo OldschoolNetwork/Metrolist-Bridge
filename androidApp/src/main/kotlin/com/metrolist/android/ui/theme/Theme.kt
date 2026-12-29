@@ -57,6 +57,7 @@ import timber.log.Timber
 fun MetrolistTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
+    ambientArtwork: Color? = null,
     themeColor: Color = DefaultThemeColor,
     themeColorFromArtwork: Boolean = false,
     dynamicColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
@@ -148,7 +149,9 @@ fun MetrolistTheme(
         shapes = MetrolistShapes,
         motionScheme = motionScheme,
     ) {
-        CompositionLocalProvider(LocalIsTv provides isTv) {
+        val ambient = if (pureBlack && !isTv && com.metrolist.shared.settings.Settings.shared.bridgeGlow)
+            com.metrolist.shared.ui.theme.ambientSeed(ambientArtwork, animatedColorScheme.primary) else null
+        CompositionLocalProvider(LocalIsTv provides isTv, com.metrolist.shared.ui.theme.LocalAmbientGlow provides ambient) {
             MetrolistHapticsProvider {
                 FocusOutlineProvider(enabled = isTv, content = content)
             }

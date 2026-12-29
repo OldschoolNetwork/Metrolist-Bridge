@@ -10,6 +10,7 @@ import android.content.res.Configuration
 import android.nfc.NfcAdapter
 import android.os.Build
 import android.provider.MediaStore
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
@@ -67,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import com.metrolist.shared.ui.theme.LocalAmbientGlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.HostDefaultKey
@@ -168,6 +170,7 @@ import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.playback.tvReceivingSession
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
@@ -430,7 +433,7 @@ fun MetrolistApp(
     }
 
     val materialYouEnabled = Settings.shared.materialYouEnabled
-    val songArtworkColorsEnabled = materialYouEnabled && Settings.shared.dynamicTheme
+    val songArtworkColorsEnabled = context.isAndroidTv() || (materialYouEnabled && Settings.shared.dynamicTheme)
 
     Settings.shared.systemInDarkTheme = isSystemInDarkTheme()
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
@@ -466,6 +469,7 @@ fun MetrolistApp(
         BlockScreenshots()
     }
 
+    val currentArt = playbackViewModel.seedColor.collectAsState().value
     val artworkSeedColor =
         playbackViewModel.seedColor
             .collectAsState()
@@ -475,7 +479,7 @@ fun MetrolistApp(
         darkTheme = darkTheme,
         dynamicColor = materialYouEnabled && hasDynamicColorSdk && artworkSeedColor == null,
         themeColor =
-            resolveThemeSeedColor(
+            if (context.isAndroidTv() && artworkSeedColor != null) artworkSeedColor else resolveThemeSeedColor(
                 materialYouEnabled = materialYouEnabled,
                 songArtworkColorsEnabled = songArtworkColorsEnabled,
                 selectedThemeColor = Settings.shared.selectedThemeColor,
@@ -483,6 +487,7 @@ fun MetrolistApp(
             ),
         themeColorFromArtwork = artworkSeedColor != null,
         pureBlack = pureBlack,
+        ambientArtwork = currentArt,
     ) {
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
@@ -594,6 +599,12 @@ fun MetrolistApp(
         var updatePrompt by remember { mutableStateOf<GitHubRelease?>(null) }
         var installedReleaseNotes by remember { mutableStateOf<GitHubRelease?>(null) }
         val updateScope = rememberCoroutineScope()
+        val confirmDownloaded: (GitHubRelease) -> Unit = { release ->
+            if (Settings.shared.updatePromptVersion != release.updateKey) {
+                Settings.shared.updatePromptVersion = release.updateKey
+                updatePrompt = release
+            }
+        }
         val appUpdateState by AppUpdateManager.state.collectAsState()
         val hasPendingUpdate =
             when (val state = appUpdateState) {
@@ -619,12 +630,13 @@ fun MetrolistApp(
             if (available == null) {
                 Settings.shared.updatePromptVersion = ""
                 Settings.shared.launchesSinceUpdatePrompt = 0
-            } else if (Settings.shared.autoInstallUpdates && AppUpdateManager.canInstallWithoutPrompt(context)) {
+            } else if (Settings.shared.autoInstallUpdates) {
                 updateScope.launch {
                     AppUpdateManager.autoInstall(
                         context,
                         available,
                         playbackViewModel.playerConnection.playbackActive(),
+                        confirmDownloaded,
                     )
                 }
             } else if (Settings.shared.updatePromptVersion != available.updateKey) {
@@ -660,7 +672,7 @@ fun MetrolistApp(
                 }
             if (pending != null && AppUpdateManager.isBackgroundUpdate(pending)) {
                 updateScope.launch {
-                    AppUpdateManager.autoInstall(context, pending, playbackViewModel.playerConnection.playbackActive())
+                    AppUpdateManager.autoInstall(context, pending, playbackViewModel.playerConnection.playbackActive(), confirmDownloaded)
                 }
             }
             // Hourly keeps nightly users current while staying far below GitHub's unauthenticated rate limit.
@@ -673,6 +685,7 @@ fun MetrolistApp(
                             context,
                             release,
                             playbackViewModel.playerConnection.playbackActive(),
+                            confirmDownloaded,
                         )
                     }
                 }
@@ -1166,7 +1179,7 @@ fun MetrolistApp(
                         playerBottomSheetState.expandSoft()
                     }
 
-                    val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
+            val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
                         derivedStateOf {
                             playerBottomSheetState.isExpanded || playerBottomSheetState.progress > 0f
                         }
@@ -1191,11 +1204,18 @@ fun MetrolistApp(
 
                     val isPlayerExpanded = playerBottomSheetState.isExpanded
                     val tvStrip = isAndroidTv && shouldRenderMiniPlayer && !isPlayerExpandedOrExpanding
-                    if (tvStrip && !tvDock) {
-                        TvNowPlaying(currentSong?.title.orEmpty(), currentSong?.thumbnail, isPlaying,
-                            miniPlayerFocusRequester, ::expandPlayerFromDpad)
-                    }
-                    var lyricsVisible by remember { mutableStateOf(false) }
+                    if (isAndroidTv && hasMedia) {
+                val latest by rememberUpdatedState {
+                    if (playerBottomSheetState.isExpanded || playerBottomSheetState.targetAnchor == EXPANDED_ANCHOR) {
+                        playerBottomSheetState.collapseSoft()
+                    } else expandPlayerFromDpad()
+                }
+                DisposableEffect(Unit) {
+                    TvPlayerKey.open = { latest() }
+                    onDispose { TvPlayerKey.open = null }
+                }
+            }
+            var lyricsVisible by remember { mutableStateOf(false) }
                     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
                     val hostView = LocalView.current
                     val keepScreenOn =
@@ -1232,7 +1252,12 @@ fun MetrolistApp(
                     LaunchedEffect(incomingIntent) {
                         val intent = incomingIntent ?: return@LaunchedEffect
                         if (intent.data?.scheme == "metrolist-bridge" && intent.data?.host == "pair") {
-                            intent.data?.getQueryParameter("id")?.let(BridgeLinks::scan)
+                            intent.data?.let { uri ->
+                                uri.getQueryParameter("id")?.let { id ->
+                                    BridgeLinks.scan(id, uri.getQueryParameter("key").orEmpty(),
+                                        uri.getQueryParameter("address").orEmpty(), uri.getQueryParameter("name").orEmpty())
+                                }
+                            }
                             onIncomingIntentConsumed(intent)
                             return@LaunchedEffect
                         }
@@ -1432,7 +1457,36 @@ fun MetrolistApp(
                         }
                     }
 
-                    val isPlayerConnected by playerConnection.isConnected.collectAsState()
+                    if (isAndroidTv) {
+                val manager = AndroidDeviceConnect.manager
+                val session by remember(manager) {
+                    manager.remote.state.map { it.tvReceivingSession(manager.state.value.localDeviceId) }
+                        .distinctUntilChanged()
+                }.collectAsState(initial = null)
+                var opened by remember { mutableStateOf<String?>(null) }
+                val lifecycle by lifecycleOwner.lifecycle.currentStateAsState()
+                LaunchedEffect(session, hasMedia, lifecycle) {
+                    if (session == null) opened = null
+                    if (session != null && session != opened && hasMedia &&
+                        lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+                        // The restored queue and the first incoming track can both collapse the sheet.
+                        // Mark the session handled only once the sheet actually reached its anchor.
+                        repeat(3) {
+                            androidx.compose.runtime.withFrameNanos { }
+                            expandPlayerFromDpad()
+                            if (kotlinx.coroutines.withTimeoutOrNull(1800L) {
+                                    androidx.compose.runtime.snapshotFlow { playerBottomSheetState.isSettledExpanded }.first { it }
+                                } == true) {
+                                android.util.Log.i("BridgeScreen", "Incoming cast player expanded")
+                            opened = session
+                                return@LaunchedEffect
+                            }
+                        }
+                    }
+                }
+            }
+
+            val isPlayerConnected by playerConnection.isConnected.collectAsState()
                     val videoPlayer = if (isPlayerConnected) playerConnection.videoPlayer else null
                     val playbackResource by playerConnection.currentPlaybackResource.collectAsState()
                     val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
@@ -1491,7 +1545,7 @@ fun MetrolistApp(
                                 containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 showTvSignIn = isAndroidTv && !authManager.isLoggedIn,
-                                onTvOpenPlayer = if (isAndroidTv && shouldRenderMiniPlayer) ::expandPlayerFromDpad else null,
+                                onTvOpenPlayer = if (tvStrip) ::expandPlayerFromDpad else null,
                                 floatingNavigation = useFloatingNavBar,
                                 onFloatingNavigationOccupiedHeightChanged = {
                                     floatingNavBarHeight = it
@@ -1508,16 +1562,7 @@ fun MetrolistApp(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .padding(top = if (tvStrip && !tvDock && !shouldShowTopBar) 64.dp else 0.dp)
-                                        .onPreviewKeyEvent { e ->
-                                            if (tvStrip && e.nativeKeyEvent.keyCode == Settings.shared.bridgeTvKey) {
-                                                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
-                                                    Settings.shared.bridgeTvHintSeen = true
-                                                    expandPlayerFromDpad()
-                                                }
-                                                true
-                                            } else false
-                                        }
+
                                         .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                         .focusProperties {
                                             onEnter = { if (isPlayerExpandedOrExpanding) cancelFocusChange() }
@@ -1546,7 +1591,7 @@ fun MetrolistApp(
                             ) {
                                 Column(
                                     // Measure the full content slot before the import card and top inset reduce the scaffold.
-                                    Modifier
+                                    Modifier.ambientGlow()
                                         .fillMaxSize()
                                         .onSizeChanged { size ->
                                             if (hasBottomNavigation && !useFloatingNavBar) {
@@ -1713,7 +1758,7 @@ fun MetrolistApp(
                                                         colors =
                                                             TopAppBarDefaults.topAppBarColors(
                                                                 containerColor =
-                                                                    if (pureBlack) {
+                                                                    if (LocalAmbientGlow.current != null) Color.Transparent else if (pureBlack) {
                                                                         Color.Black
                                                                     } else {
                                                                         MaterialTheme.colorScheme.surfaceContainer
@@ -2437,6 +2482,7 @@ sealed class IncomingDestination {
 }
 
 fun Intent.toIncomingDestination(): IncomingDestination? {
+    if (action == com.metrolist.android.playback.MusicService.ACTION_OPEN_PLAYER) return IncomingDestination.Player
     if (action == MainActivity.ACTION_OPEN_WIDGET_TARGET) {
         return widgetTargetDestination()
     }

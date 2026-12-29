@@ -28,9 +28,16 @@ object BridgeLinks {
     internal var open by mutableStateOf(false)
     internal var target by mutableStateOf("")
     internal var scannedKey by mutableStateOf("")
-    fun scan(id: String, key: String = "") {
+    internal var address by mutableStateOf("")
+    internal var label by mutableStateOf("")
+    var launchScanner by mutableStateOf(false)
+    internal var receiving by mutableStateOf(false)
+    fun showCode() { receiving = true; open = true }
+    fun scan(id: String, key: String = "", address: String = "", label: String = "") {
+        if (!isValidDeviceId(id)) return
+        this.address = address.take(80)
+        this.label = label.filterNot { it.isISOControl() }.take(64)
         scannedKey = key.takeIf { it.matches(Regex("[A-Z2-9]{16}")) }.orEmpty()
-        if (id.length !in 1..128) return
         target = id
         open = true
     }
@@ -54,10 +61,16 @@ fun BridgeLinkCode(id: String) {
 }
 
 @Composable
-private fun LinkQr(id: String, secret: String = "") {
-    val matrix = remember(id, secret) { QRCodeWriter().encode("metrolist-bridge://pair?id=" +
-        java.net.URLEncoder.encode(id, "UTF-8") + if (secret.isEmpty()) "" else "&key=$secret", BarcodeFormat.QR_CODE, 1, 1) }
-    Canvas(Modifier.size(156.dp).background(Color.White)) {
+internal fun LinkQr(id: String, secret: String = "", address: String = "", name: String = "",
+    side: androidx.compose.ui.unit.Dp = 156.dp) {
+    val matrix = remember(id, secret, address, name) {
+        fun encode(value: String) = java.net.URLEncoder.encode(value, "UTF-8")
+        val uri = "metrolist-bridge://pair?id=" + encode(id) +
+            (if (secret.isEmpty()) "" else "&key=$secret") +
+            (if (address.isEmpty()) "" else "&address=" + encode(address) + "&name=" + encode(name.take(28)))
+        QRCodeWriter().encode(uri, BarcodeFormat.QR_CODE, 1, 1)
+    }
+    Canvas(Modifier.size(side).background(Color.White)) {
         val unit = kotlin.math.floor(size.width / matrix.width).coerceAtLeast(1f)
         val pad = kotlin.math.floor((size.width - unit * matrix.width) / 2)
         for (x in 0 until matrix.width) for (y in 0 until matrix.height) {
@@ -75,38 +88,40 @@ fun BridgeLinkHost(
     saveFile: suspend (ByteArray) -> Boolean,
     openFile: suspend () -> ByteArray?,
     scanQr: (() -> Unit)? = null,
+    onboardingNext: (() -> Unit)? = null,
+    restoreLinked: (suspend (File, String) -> Unit)? = null,
 ) {
     val state by manager.state.collectAsState()
-    var ignored by remember { mutableStateOf(setOf<String>()) }
-    val connected = state.peers.firstOrNull { it.state == DeviceConnectManager.PeerState.CONNECTED }
-    val candidate = state.peers.firstOrNull { it.name.startsWith("♫ ") && it.id !in ignored }
-    var newPeer by remember { mutableStateOf<String?>(null) }
-    val known = remember { state.pairedDevices.mapTo(mutableSetOf()) { it.deviceId } }
-    LaunchedEffect(connected?.id) {
-        if (connected != null && known.add(connected.id) && !BridgeLinks.open) newPeer = connected.id
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
+    fun close() {
+        BridgeLinks.receiving = false
+        BridgeLinks.scannedKey = ""
+        BridgeLinks.address = ""
+        BridgeLinks.label = ""
+        BridgeLinks.target = ""
+        BridgeLinks.open = false
     }
-    val offer = if (state.enabled && !state.anonymous && !BridgeLinks.open && state.pairingRequests.isEmpty())
-        candidate ?: state.peers.firstOrNull { it.id == newPeer && it.id !in ignored } else null
-    if (offer != null) {
-        val dismiss = { ignored = ignored + offer.id; newPeer = null }
-        AlertDialog(onDismissRequest = dismiss,
-            title = { Text(stringResource(Res.string.bridge_pair_invite, offer.name.removePrefix("♫ "))) },
-            text = { Text(stringResource(Res.string.bridge_pair_account)) },
-            confirmButton = { TextButton({ dismiss(); BridgeLinks.scan(offer.id) }) { Text(stringResource(Res.string.bridge_pair_offer)) } },
-            dismissButton = { TextButton(dismiss) { Text(stringResource(Res.string.cancel)) } })
+    if (onboardingNext != null && restoreLinked != null) {
+        TvQuickLink(manager, directory, restoreLinked, true, onboardingNext)
+        return
     }
     if (!BridgeLinks.open) return
+    if ((tv || BridgeLinks.receiving) && restoreLinked != null) {
+        androidx.compose.ui.window.Popup(
+            alignment = Alignment.Center, onDismissRequest = ::close,
+            properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+        ) { TvQuickLink(manager, directory, restoreLinked, false, ::close) }
+        return
+    }
+    if (!tv && BridgeLinks.scannedKey.isNotEmpty() && BridgeLinks.target.isNotEmpty()) {
+        PhoneQuickLink(manager, directory, backup, ::close)
+        return
+    }
     val scope = rememberCoroutineScope()
     var selected by remember(BridgeLinks.target) { mutableStateOf(BridgeLinks.target) }
     var input by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
-    LaunchedEffect(BridgeLinks.target, BridgeLinks.scannedKey) {
-        if (BridgeLinks.scannedKey.isNotEmpty()) {
-            key = BridgeLinks.scannedKey
-            BridgeLinks.scannedKey = ""
-        }
-    }
     var showingKey by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var received by remember { mutableStateOf<File?>(null) }
@@ -114,11 +129,6 @@ fun BridgeLinkHost(
     val peer = state.peers.firstOrNull { it.id == selected }
     val temp = remember { File(directory, "bridge-" + java.util.UUID.randomUUID() + ".zip") }
     DisposableEffect(Unit) { onDispose { temp.delete() } }
-    fun close() {
-        BridgeLinks.scannedKey = ""
-        BridgeLinks.target = ""
-        BridgeLinks.open = false
-    }
     fun task(work: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -143,7 +153,6 @@ fun BridgeLinkHost(
         } finally { temp.delete() }
     }
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
-    val tv = com.metrolist.shared.ui.LocalIsTv.current
     val wide = tv || window.width > window.height && with(androidx.compose.ui.platform.LocalDensity.current) {
         window.width.toDp() >= 600.dp
     }

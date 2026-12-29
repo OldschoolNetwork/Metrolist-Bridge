@@ -29,51 +29,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
 import org.jetbrains.compose.resources.stringResource
 
-private val tvKeys = linkedMapOf(82 to "Menu ☰", 165 to "Info ⓘ", 183 to "🔴", 184 to "🟢", 185 to "🟡", 186 to "🔵")
-
-@Composable
-internal fun TvPlayerShortcut() {
-    val settings = Settings.shared
-    val keys = tvKeys.keys.toList()
-    FilledTonalButton(onClick = {
-        settings.bridgeTvKey = keys[(keys.indexOf(settings.bridgeTvKey) + 1) % keys.size]
-    }) { Text(stringResource(Res.string.shortcut_toggle_expanded) + " · " + tvKeys[settings.bridgeTvKey].orEmpty()) }
-}
-
-@Composable
-internal fun TvNowPlaying(title: String, image: String?, playing: Boolean, focus: FocusRequester, expand: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val settings = Settings.shared
-    val hint = !settings.bridgeTvHintSeen
-    LaunchedEffect(hint) {
-        if (hint) {
-            kotlinx.coroutines.delay(8000)
-            settings.bridgeTvHintSeen = true
-        }
-    }
-    Box(Modifier.fillMaxWidth().zIndex(3f).then(if (hint) Modifier.fillMaxHeight().background(Color.Black.copy(alpha = .72f)) else Modifier)) {
-        Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(.34f).height(56.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
-                    .clip(RoundedCornerShape(16.dp)).clickable { settings.bridgeTvHintSeen = true; expand() },
-                color = if (focused) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvDisc(image, playing)
-                    Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (playing) "Ⅱ" else "▶", Modifier.padding(end = 8.dp))
-                }
-            }
-            if (hint) {
-                Text("↑", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-                Text(stringResource(Res.string.bridge_tv_shortcut, tvKeys[settings.bridgeTvKey].orEmpty()),
-                    modifier = Modifier.fillMaxWidth(.7f), color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
-    }
-}
+internal val tvKeys = linkedMapOf(82 to "Menu ☰", 165 to "Info ⓘ", 183 to "🔴", 184 to "🟢", 185 to "🟡", 186 to "🔵")
 
 @Composable
 private fun TvDisc(image: String?, playing: Boolean) {
@@ -90,7 +46,7 @@ internal fun TvFloatingDock(
     contentFocus: FocusRequester,
     playerFocus: FocusRequester,
     expand: (() -> Unit)?,
-    tabs: @Composable RowScope.() -> Unit,
+    tabs: @Composable RowScope.() -> Unit = {},
 ) {
     val connection = com.metrolist.android.playback.LocalPlayerConnection.current
     val track = connection?.currentSong?.collectAsState(initial = null)?.value
@@ -113,22 +69,25 @@ internal fun TvFloatingDock(
     ) {
         Surface(
             modifier = Modifier.animateContentSize(),
-            shape = pill, color = colors.surfaceContainerHigh, shadowElevation = 0.dp,
+            shape = pill, color = colors.surfaceContainerHigh.copy(alpha = .95f), shadowElevation = 4.dp,
         ) {
             Row(
                 Modifier.height(60.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (expand != null && track != null) {
+                    var focused by remember { mutableStateOf(false) }
                     Row(
                         Modifier.focusRequester(playerFocus).focusProperties { down = contentFocus }
-                            .tvFocusHighlight(pill).clickable { settings.bridgeTvHintSeen = true; expand() }
+                            .onFocusChanged { focused = it.isFocused }.clip(pill)
+                        .background(if (focused) androidx.compose.ui.graphics.Color(0xffececf0) else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable(interactionSource = null, indication = null) { settings.bridgeTvHintSeen = true; expand() }
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TvDisc(track.thumbnail, playing)
                         Text(track.title, Modifier.padding(start = 10.dp).widthIn(max = 146.dp),
-                            style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            style = MaterialTheme.typography.titleSmall, color = if (focused) androidx.compose.ui.graphics.Color.Black else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(
                         onClick = { connection?.togglePlayPause() },
@@ -147,5 +106,30 @@ internal fun TvFloatingDock(
             Text(stringResource(Res.string.bridge_tv_shortcut, tvKeys[settings.bridgeTvKey].orEmpty()),
                 color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
         }
+    }
+}
+
+internal object TvPlayerKey {
+    var open: (() -> Unit)? = null
+    private var consumed: Int? = null
+
+    fun handle(event: android.view.KeyEvent): Boolean {
+        if (consumed == event.keyCode && event.action == android.view.KeyEvent.ACTION_UP) {
+            consumed = null
+            return true
+        }
+        if (event.action != android.view.KeyEvent.ACTION_DOWN) return false
+        if (event.repeatCount > 0) return consumed == event.keyCode
+        val opener = open ?: return false
+        val prefs = com.metrolist.shared.settings.Settings.shared
+        val wake = com.metrolist.shared.ui.player.TvPlayerActivity.wake()
+        if (event.keyCode != prefs.bridgeTvKey) {
+            if (wake) consumed = event.keyCode
+            return wake
+        }
+        consumed = event.keyCode
+        prefs.bridgeTvHintSeen = true
+        opener()
+        return true
     }
 }

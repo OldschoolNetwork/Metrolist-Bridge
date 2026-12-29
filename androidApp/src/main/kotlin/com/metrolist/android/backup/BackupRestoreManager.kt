@@ -247,9 +247,9 @@ class BackupRestoreManager(
 
     suspend fun restore(uri: Uri): Result<Unit> = restoreInput { context.contentResolver.openInputStream(uri) }
 
-    suspend fun restore(file: File, profile: Boolean = false): Result<Unit> = restoreInput(profile) { file.inputStream() }
+    suspend fun restore(file: File, profile: Boolean = false, qrSender: String? = null): Result<Unit> = restoreInput(profile, qrSender) { file.inputStream() }
 
-    private suspend fun restoreInput(profile: Boolean = false, openInput: () -> InputStream?): Result<Unit> =
+    private suspend fun restoreInput(profile: Boolean = false, qrSender: String? = null, openInput: () -> InputStream?): Result<Unit> =
         withContext(Dispatchers.IO) {
             var restoreStage = RestoreStage.READING_BACKUP
             val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
@@ -418,7 +418,7 @@ class BackupRestoreManager(
                     Settings.shared.flush()
                     pendingRestore(context).stage(
                         database = stagedDb.takeIf { foundDb },
-                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings, subscriptions, profile)),
+                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings, subscriptions, profile, qrSender)),
                     )
                     stagedDb.delete()
                     stagedSettings.delete()
@@ -611,6 +611,7 @@ class BackupRestoreManager(
         val settings: PortableSettings?,
         val subscriptions: String? = null,
         val profile: Boolean = false,
+        val qrSender: String? = null,
     )
 
     companion object {
@@ -641,6 +642,7 @@ class BackupRestoreManager(
             if (!pending.request.exists()) return
             DiscordTokenStore.migrateLegacyCredentials(context)
             val request = json.decodeFromString<PendingRestoreRequest>(pending.request.readText())
+            val previous = com.metrolist.shared.deviceconnect.AccountIdentity.snapshot()
             pending.install(
                 currentDatabase = context.getDatabasePath(BACKUP_DATABASE_ENTRY),
                 exportSettings = { json.encodeToString(Settings.shared.exportBackupSettings()) },
@@ -664,6 +666,10 @@ class BackupRestoreManager(
                 }
             }
             if (request.profile && request.hasDatabase && request.settings != null) {
+                request.qrSender?.let {
+                    com.metrolist.shared.deviceconnect.retainQrSender(it, previous)
+                    Settings.shared.flush()
+                }
                 com.metrolist.android.onboarding.OnboardingManager(context, false).complete()
             }
         }

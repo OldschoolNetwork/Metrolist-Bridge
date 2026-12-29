@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import com.metrolist.shared.ui.theme.LocalAmbientGlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -91,6 +92,7 @@ fun SettingsSubScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
+        containerColor = if (LocalAmbientGlow.current != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
         modifier = scrollBehavior?.let { modifier.nestedScroll(it.nestedScrollConnection) } ?: modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -107,7 +109,7 @@ fun SettingsSubScreen(
                     actions = actions,
                     colors =
                         TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = if (LocalAmbientGlow.current != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,
                         ),
                 )
             } else {
@@ -126,7 +128,7 @@ fun SettingsSubScreen(
                     actions = actions,
                     colors =
                         TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = if (LocalAmbientGlow.current != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,
                             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ),
                     scrollBehavior = scrollBehavior,

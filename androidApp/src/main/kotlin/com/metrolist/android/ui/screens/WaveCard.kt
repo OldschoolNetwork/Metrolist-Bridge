@@ -3,6 +3,9 @@
 package com.metrolist.android.ui.screens
 
 import android.widget.Toast
+import com.metrolist.shared.ui.tv.tvFocusHighlight
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import android.content.Context
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -134,9 +137,9 @@ private suspend fun themedSongs(
     fun valid(song: SongItem) = song.id !in exclude && waveEligible(song, rows, false)
     val responses = AtomicInteger()
     suspend fun find(q: String, filtered: Boolean = true): List<SongItem> = try {
-        withTimeoutOrNull(12000) {
+        withTimeoutOrNull(4800L) {
             val items = if (filtered) {
-                val page = repo.searchFiltered(q, SearchFilter.SONG)
+                val page = repo.searchFiltered(q, SearchFilter.SONG, allowOfflineFallback = false)
                 if (!page.onlineSearchFailed || page.items.isNotEmpty()) responses.incrementAndGet()
                 page.items
             } else repo.getSearchSummary(q).summaries.flatMap { it.items }.also {
@@ -171,15 +174,27 @@ private suspend fun themedSongs(
         }
         if (requested.isEmpty()) throw PlaylistIssue(Res.string.bridge_ai_format)
         progress(0, requested.size)
-        val limit = Semaphore(3)
+        // A failed track must not hold up the queue. Try every primary query before
+        // spending the remaining time on alternate matches, preserving playlist order.
+        val limit = Semaphore(if (Settings.shared.tvMemoryProfile) 3 else 6)
         val finished = AtomicInteger()
-        val found = requested.map { query -> async { limit.withPermit {
-            fun best(hits: List<SongItem>) = hits.map { it to matchScore(query, it) }
-                .filter { it.second > 0 }.maxByOrNull { it.second }?.first
-            val song = best(find(query.replace(" - ", " "))) ?: best(find(query, false))
-            progress(finished.incrementAndGet(), requested.size)
-            song
-        } } }.awaitAll().filterNotNull()
+        val matched = arrayOfNulls<SongItem>(requested.size)
+        withTimeoutOrNull(18000L) {
+            for (primary in listOf(true, false)) {
+                requested.indices.filter { matched[it] == null }.map { i ->
+                    async {
+                        limit.withPermit {
+                            val query = requested[i]
+                            val hits = find(if (primary) query.replace(" - ", " ") else query, primary)
+                            matched[i] = hits.map { it to matchScore(query, it) }
+                                .filter { it.second > 0 }.maxByOrNull { it.second }?.first
+                            if (matched[i] != null || !primary) progress(finished.incrementAndGet(), requested.size)
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        val found = matched.filterNotNull()
         if (starting && found.isEmpty() && responses.get() == 0) throw PlaylistIssue(Res.string.bridge_ai_network)
         found
     } else if (byArtist) {
@@ -418,7 +433,7 @@ private suspend fun collectWave(
 }
 
 @Composable
-internal fun PersonalMixCard() {
+internal fun PersonalMixCard(modifier: Modifier = Modifier) {
     val player = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current.applicationContext
@@ -428,7 +443,8 @@ internal fun PersonalMixCard() {
     val playing by player.isPlaying.collectAsState()
     var busy by remember { mutableStateOf(false) }
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+            .tvFocusHighlight(RoundedCornerShape(32.dp)),
         color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(32.dp),
         onClick = {
             if (title == name) player.togglePlayPause()
@@ -476,7 +492,8 @@ internal fun PersonalMixCard() {
 private var continuation: Job? = null
 
 @Composable
-internal fun WaveCard(settingsOnly: Boolean = false) {
+internal fun WaveCard(settingsOnly: Boolean = false, modifier: Modifier = Modifier) {
+    val tv = com.metrolist.shared.ui.LocalIsTv.current
     val player = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -538,8 +555,7 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
     }
     fun label(key: String, name: String): String = "♫ " + if (key.isEmpty()) base else
         (captions[key] ?: base) + "\n" + name.trim().replace('\n', ' ').take(72)
-    val selected = label(initial, if (initial == "holiday") holiday else settings.bridgeWaveValue)
-    val active = activeTitle == selected
+    val active = activeTitle?.startsWith("♫ ") == true
     val aiError = stringResource(Res.string.bridge_ai_start_error)
     val matchesError = stringResource(Res.string.bridge_ai_matches)
     val waiting = stringResource(Res.string.bridge_ai_wait)
@@ -683,7 +699,6 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
             }
     }
     if (!settingsOnly) {
-    val tv = com.metrolist.shared.ui.LocalIsTv.current
         val phase = if (!tv && active && playing) {
         rememberInfiniteTransition(label = "wave").animateFloat(0f, 6.283185f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "phase")
     } else null
@@ -699,8 +714,9 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
                 start()
             }
         },
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth()
+                .then(if (tv) Modifier.tvFocusHighlight(RoundedCornerShape(24.dp)) else Modifier),
+        shape = RoundedCornerShape(if (tv) 24.dp else 32.dp),
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
     ) {
@@ -714,10 +730,12 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
                         Offset(x * size.width, center - h), Offset(x * size.width, center + h), 3.dp.toPx(), StrokeCap.Round)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 10.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 16.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = colors.primary, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.size(56.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         if (busy) CircularProgressIndicator(Modifier.size(26.dp), color = colors.onPrimary)
+                        else if (tv) Icon(if (active && playing) MetrolistIcons.Default.Pause else MetrolistIcons.Rounded.PlayArrow,
+                            stringResource(if (active && playing) Res.string.pause else Res.string.play), Modifier.size(34.dp))
                         else AnimatedContent(active && playing, label = "wave play") { on ->
                             Icon(if (on) MetrolistIcons.Default.Pause else MetrolistIcons.Rounded.PlayArrow,
                                 stringResource(if (on) Res.string.pause else Res.string.play), Modifier.size(34.dp))
@@ -743,7 +761,8 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
                         }
                     }
                 }
-                FilledTonalIconButton(onClick = { com.metrolist.shared.ui.player.WaveMenuRequest.open.value = true }) {
+                FilledTonalIconButton(onClick = { com.metrolist.shared.ui.player.WaveMenuRequest.open.value = true },
+                    modifier = if (tv) Modifier.size(50.dp).tvFocusHighlight(RoundedCornerShape(50), color = colors.onPrimaryContainer) else Modifier) {
                     Icon(MetrolistIcons.Outlined.Settings, stringResource(Res.string.settings))
                 }
             }
@@ -765,11 +784,13 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
                 } else TextButton(onClick = { problem = null }) { Text(stringResource(Res.string.cancel)) }
             })
     }
-    if (configure) AdaptiveModalBottomSheet(onDismissRequest = { configure = false }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).imePadding().animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(base, style = MaterialTheme.typography.headlineSmall)
-            @Composable fun chips(items: List<String>, current: String, update: (String) -> Unit) {
+    if (configure) {
+        @Composable fun options() {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).imePadding()
+                .then(if (tv) Modifier else Modifier.animateContentSize()),
+                verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
+                if (!tv) Text(base, style = MaterialTheme.typography.headlineSmall)
+                @Composable fun chips(items: List<String>, current: String, update: (String) -> Unit) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items.forEachIndexed { index, label ->
                         val symbol = symbols[label] ?: when {
@@ -834,6 +855,7 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
             chips(labels, labels[limits.indexOf(settings.bridgeWaveMaxMinutes).coerceAtLeast(0)]) {
                 settings.bridgeWaveMaxMinutes = limits[labels.indexOf(it)]
             }
+            if (!tv) {
             val gate = rememberDownloadPermissionGate()
             val preparing = stringResource(Res.string.bridge_wave_collect)
             val cancel = stringResource(Res.string.cancel)
@@ -877,10 +899,43 @@ internal fun WaveCard(settingsOnly: Boolean = false) {
                     }
                 }) { Text(savedTitle) }
             }
-            Button(onClick = { configure = false; start() }, modifier = Modifier.fillMaxWidth(),
+            }
+            if (!tv) Button(onClick = { configure = false; start() }, modifier = Modifier.fillMaxWidth(),
                 enabled = !busy && (languages.mode == 0 || languages.codes.isNotEmpty()) && (mode.isEmpty() || value.isNotBlank()) && (mode != "artist" || artistId.isNotEmpty())) {
                 Text(stringResource(Res.string.bridge_apply))
             }
+            }
         }
+        if (tv) {
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.Center,
+                onDismissRequest = { configure = false },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+            ) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
+                Surface(Modifier.fillMaxSize(), color = colors.surface) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 24.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Column(Modifier.weight(.34f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(base, style = MaterialTheme.typography.headlineLarge)
+                            Text(value.ifBlank { modes[mode].orEmpty() }, style = MaterialTheme.typography.titleLarge,
+                                color = colors.primary, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Button(onClick = { configure = false; start() },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus).tvFocusHighlight(RoundedCornerShape(50), color = colors.onSurface),
+                                enabled = !busy && (languages.mode == 0 || languages.codes.isNotEmpty()) &&
+                                    (mode.isEmpty() || value.isNotBlank()) && (mode != "artist" || artistId.isNotEmpty())) {
+                                Text(stringResource(Res.string.bridge_apply))
+                            }
+                            OutlinedButton(onClick = { configure = false },
+                                modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(50))) { Text(stringResource(Res.string.cancel)) }
+                        }
+                        Surface(Modifier.weight(.66f), shape = RoundedCornerShape(28.dp), color = colors.surfaceContainer) {
+                            options()
+                        }
+                    }
+                }
+            }
+        } else AdaptiveModalBottomSheet(onDismissRequest = { configure = false }) { options() }
     }
 }

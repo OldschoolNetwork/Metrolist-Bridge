@@ -222,11 +222,11 @@ fun ColorScheme.pureBlack() =
         surfaceDim = Color.Black,
         surfaceBright = Color.Black,
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color.Black,
-        surfaceContainer = Color.Black,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainerHighest = Color.Black,
-        surfaceVariant = Color.Black,
+        surfaceContainerLow = Color(0xFF0C0C0E),
+        surfaceContainer = Color(0xFF151518),
+        surfaceContainerHigh = Color(0xFF202023),
+        surfaceContainerHighest = Color(0xFF2C2C2F),
+        surfaceVariant = Color(0xFF232326),
     )
 
 expect class ThemeColorExtractor() {

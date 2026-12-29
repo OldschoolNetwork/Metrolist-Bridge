@@ -15,6 +15,7 @@ val TabTopBarHeight = 64.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun tabContentTopPadding(): Dp =
+    if (com.metrolist.shared.ui.LocalIsTv.current && com.metrolist.shared.settings.Settings.shared.bridgeTvFloating) 84.dp else
     TopAppBarDefaults.windowInsets
         .exclude(WindowInsets.captionBar)
         .asPaddingValues()

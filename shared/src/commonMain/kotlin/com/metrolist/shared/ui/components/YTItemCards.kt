@@ -43,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -507,12 +508,16 @@ fun YTGridItem(
                 else -> RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
             }
 
+    val tvGrid = com.metrolist.shared.ui.LocalIsTv.current
+    val focused = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         modifier =
             modifier
                 .alpha(if (itemEnabled) 1f else 0.38f)
                 .clip(gridCellShape())
-                .focusOutline(gridCellShape())
+                .then(if (tvGrid) Modifier.onFocusChanged { focused.value = it.isFocused }
+                    .background(if (focused.value) androidx.compose.ui.graphics.Color(0xffe6e6eb) else androidx.compose.ui.graphics.Color.Transparent)
+                    else Modifier.focusOutline(gridCellShape()))
                 .artworkMenuActions(onMenuClick, menuActionLabel)
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
@@ -651,7 +656,7 @@ fun YTGridItem(
 
             Text(
                 text = displayedSong?.title ?: item.displayTitle,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (focused.value) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurface,
                 style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = if (item is SongItem && !item.isPodcast && Settings.shared.multilineSongTitles) 3 else 1,
@@ -705,12 +710,12 @@ fun YTGridItem(
                         Text(
                             text = subtitleOverride,
                             style = subtitleStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (focused.value) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     } else if ((item is SongItem || item is AlbumItem) && !(item is AlbumItem && item.artists.isEmpty())) {
-                        val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        val subtitleColor = if (focused.value) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
 
                         if (item is SongItem) {
                             SongSubtitle(
@@ -720,6 +725,7 @@ fun YTGridItem(
                                 subtitleStyle,
                                 Modifier.weight(1f),
                                 showDuration = !showDurationBadge,
+                                    color = subtitleColor,
                             )
                         } else if (item is AlbumItem) {
                             val type = item.type ?: stringResource(Res.string.album_type)
@@ -746,7 +752,7 @@ fun YTGridItem(
                         Text(
                             text = subtitle,
                             style = subtitleStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (focused.value) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

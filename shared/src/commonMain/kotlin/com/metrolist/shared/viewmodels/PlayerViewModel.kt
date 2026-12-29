@@ -385,7 +385,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             combine(
                 playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
-                snapshotFlow { if (Settings.shared.tvMemoryProfile) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle },
+                snapshotFlow { if (Settings.shared.tvMemoryProfile || com.metrolist.shared.ui.player.StageStatus.active.value || com.metrolist.shared.ui.player.StageLyrics.displayUsers > 0) PlayerBackgroundStyle.GRADIENT else Settings.shared.playerBackgroundStyle },
             ) { (id, thumbnail), style ->
                 id to
                     thumbnail.takeIf {

@@ -769,6 +769,8 @@ class MusicService :
                 savePlaybackState()
                 AndroidDeviceConnect.manager.remote.attach(syncPlayback.port)
         serviceScope.watchMixRoute()
+        serviceScope.watchCastUi(this@MusicService)
+                if (!Settings.shared.tvMemoryProfile) TvDisplayRoute.watch(this@MusicService)
             }
         startPlaybackPersistence()
         startWidgetUpdates()
@@ -3423,7 +3425,7 @@ class MusicService :
     }
 
     override fun onDestroy() {
-        TvDisplayRoute.stop()
+        TvDisplayRoute.release()
         StageCast.stop()
         isDestroying = true
         isRunning = false

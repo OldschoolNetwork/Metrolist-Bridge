@@ -10,6 +10,7 @@ import android.icu.text.RelativeDateTimeFormatter
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import com.metrolist.shared.generated.resources.bridge_download_prompt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -275,10 +276,10 @@ fun UpdatesScreen(
                     ),
                     switchSettingsItem(
                         title = stringResource(Res.string.updates_auto_install),
-                        description = stringResource(Res.string.updates_auto_install_desc),
+                        description = stringResource(if (canAutoInstall) Res.string.updates_auto_install_desc else Res.string.bridge_download_prompt),
                         wrapTitle = true,
-                        checked = autoInstall && canAutoInstall,
-                        enabled = canAutoInstall,
+                        checked = autoInstall,
+                        enabled = AppSettings.shared.checkForUpdates,
                         onCheckedChange = { enabled ->
                             AppSettings.shared.autoInstallUpdates = enabled
                             autoInstall = enabled

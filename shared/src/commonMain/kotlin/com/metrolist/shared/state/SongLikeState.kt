@@ -674,6 +674,11 @@ object SongLikeState {
         if (votes.isNotEmpty()) queueVotes(votes, sync = false)
     }
 
+    // A transferred liked-songs queue can arrive before this device has loaded its library.
+    fun removeQueueLike(songId: String) {
+        if (songId.isNotBlank() && !removeLike(songId)) queueVote(songId, SongVote.INDIFFERENT)
+    }
+
     fun removeLike(songId: String): Boolean = removeLikes(listOf(songId)) > 0
 
     fun removeLikes(songIds: Collection<String>): Int =

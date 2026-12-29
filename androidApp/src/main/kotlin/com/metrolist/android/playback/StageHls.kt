@@ -19,14 +19,14 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 
 /** Live HLS for one selected receiver. Neither artwork nor PCM nor TS fragments touch storage. */
-internal class StageHls(local: InetAddress, private val receiver: InetAddress, private val legacyCast: Boolean = false) : Closeable {
+internal class StageHls(local: InetAddress, private val receiver: InetAddress, private val legacyCast: Boolean = false, master: Boolean = !legacyCast) : Closeable {
     private data class Frame(val bytes: ByteArray, val time: Long, val video: Boolean, val key: Boolean = false)
     private data class Segment(val index: Long, val startMs: Long, val seconds: Double, val bytes: ByteArray)
     private val path = "/" + ByteArray(24).also { SecureRandom().nextBytes(it) }
         .joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') } + "/"
     private val host = checkNotNull(local.hostAddress).substringBefore('%').let { if (':' in it) "[$it]" else it }
     private val server = ServerSocket(0, 8, local).apply { soTimeout = 1000 }
-    val url = "http://$host:" + server.localPort + path + if (legacyCast) "live.m3u8" else "stage.m3u8"
+    val url = "http://$host:" + server.localPort + path + if (master) "stage.m3u8" else "live.m3u8"
     @Volatile private var variant = "BANDWIDTH=6500000"
     private var epochMs = 0L
     @Volatile private var firstFrameNs = 0L

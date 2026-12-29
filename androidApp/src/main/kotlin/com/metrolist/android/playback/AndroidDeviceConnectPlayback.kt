@@ -12,6 +12,7 @@ import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.bridge_wave
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
@@ -146,11 +147,11 @@ internal class AndroidDeviceConnectPlayback(
                     seedId != queue.recommendationSeedSongId || desired.explicitRadioQueue != queue.explicitRadioQueue ||
                     startsExplicitRadio
                 ) {
-                    queue.resetQueueSession(seedId, desired.title, desired.finite)
+                    queue.resetQueueSession(seedId, localWaveTitle(desired.title), desired.finite)
                     explicitRadioBootstrapPending = startsExplicitRadio
                 }
                 queue.setExplicitRadioQueue(desired.explicitRadioQueue)
-                queue.setTitle(desired.title)
+                queue.setTitle(localWaveTitle(desired.title))
                 queue.applyRemoteRecommendationLock(desired.recommendationsLocked)
                 repeatMode.value = desired.repeatMode.toPlayerRepeatMode()
                 if (trackChanged || previousQueue != desiredQueue) player.restoreQueue(desiredQueue, currentTrackChanged = trackChanged)
@@ -272,7 +273,7 @@ internal class AndroidDeviceConnectPlayback(
                         playback.queue.originalItems
                             .firstOrNull()
                             ?.id,
-                        playback.title,
+                        localWaveTitle(playback.title),
                         playback.finite,
                     )
                     if (player.queueSnapshots.value != playback.queue) player.restoreQueue(playback.queue)
@@ -292,7 +293,7 @@ internal class AndroidDeviceConnectPlayback(
                     } else {
                         queue.clearPendingRadioBootstrapSeed()
                     }
-                    queue.setTitle(playback.title)
+                    queue.setTitle(localWaveTitle(playback.title))
                     repeatMode.value = playback.repeatMode.toPlayerRepeatMode()
                 }
                 controllerPlayback = playback
@@ -350,5 +351,12 @@ internal class AndroidDeviceConnectPlayback(
 
     fun release() {
         playbackReleased = true
+    }
+}
+
+private suspend fun localWaveTitle(title: String?): String? {
+    if (title == null || !title.startsWith("♫ ")) return title
+    return "♫ " + getString(Res.string.bridge_wave) + title.substringAfter('\n', "").let {
+        if (it.isBlank()) "" else "\n$it"
     }
 }

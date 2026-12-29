@@ -727,7 +727,7 @@ fun LyricsView(
         val targetBlurBottomStartFraction =
             (bottomBlurStartPx / viewportHeightPx.coerceAtLeast(1f)).coerceIn(0.5f, 1f)
         val progressiveBlurEnabled =
-            supportsNativeBlur() &&
+            !Settings.shared.tvMemoryProfile && supportsNativeBlur() &&
                 isVisible &&
                 lyrics.isNotEmpty() &&
                 Settings.shared.lyricsProgressiveBlur &&
@@ -1472,7 +1472,12 @@ fun LyricsView(
                                                 val entry = listItem.entry
                                                 val idx = listItem.index
                                                 val visibleIndex = visibleLinePositions[idx] ?: idx
-                                                val isActive = highlightedLineIndices.contains(idx)
+                                                val started by remember(lyrics, stablePositionProvider) {
+                                                derivedStateOf {
+                                                    com.metrolist.shared.ui.player.tvLyricIndex(lyrics, stablePositionProvider()) >= 0
+                                                }
+                                            }
+                                            val isActive = highlightedLineIndices.contains(idx) && started
                                                 val signedDistance =
                                                     if (visibleHighlightedIndices.isNotEmpty()) {
                                                         when {

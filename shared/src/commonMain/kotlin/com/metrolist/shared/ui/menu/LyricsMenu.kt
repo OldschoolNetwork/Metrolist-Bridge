@@ -7,6 +7,8 @@
 
 package com.metrolist.shared.ui.menu
 
+import com.metrolist.shared.ui.player.TvLyricsAction
+import com.metrolist.shared.ui.player.TvLyricsRequest
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.IconButton
@@ -104,6 +106,7 @@ fun LyricsMenu(
     onCancelTranslation: () -> Unit = {},
     translationError: LyricsTranslationFailure? = null,
 ) {
+    val direct = remember { TvLyricsRequest.pending.also { TvLyricsRequest.pending = null } }
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -147,7 +150,7 @@ fun LyricsMenu(
         LyricsSearchDialog(
             initialTitle = queryTitle,
             initialArtist = queryArtist,
-            onDismiss = { showSearchDialog = false },
+            onDismiss = { showSearchDialog = false; if (direct != null) onDismiss() },
             onSearch = { title, artist ->
                 onLoadProviders(title, artist)
                 showSearchDialog = false
@@ -169,7 +172,7 @@ fun LyricsMenu(
         LyricsProviderDialog(
             search = lyricsUiState.providerSearch,
             noResultsText = stringResource(Res.string.no_provider_results_found),
-            onDismiss = { showProviderDialog = false },
+            onDismiss = { showProviderDialog = false; if (direct != null) onDismiss() },
             onSelect = { result ->
                 onSelectProvider(result)
                 showProviderDialog = false
@@ -178,6 +181,24 @@ fun LyricsMenu(
         )
     }
 
+    if (direct != null) {
+        androidx.compose.runtime.LaunchedEffect(direct) {
+            when (direct) {
+                TvLyricsAction.EDIT -> {
+                    editText = TextFieldValue(LyricsUtils.lyricsForEditing(lyricsUiState.rawLyrics, lyricsUiState.lyrics))
+                    showEditDialog = true
+                    return@LaunchedEffect
+                }
+                TvLyricsAction.SOURCES -> { showSearchDialog = true; return@LaunchedEffect }
+                TvLyricsAction.REFRESH -> onRefetch(queryTitle, queryArtist)
+                TvLyricsAction.COPY -> { clipboard.setText(LyricsUtils.toPlainText(lyricsUiState.lyrics)); onCopied?.invoke() }
+                TvLyricsAction.OFFSET -> onShowLyricsOffset()
+                TvLyricsAction.TRANSLATE -> if (translationPending) onCancelTranslation() else onNewAiTranslation?.invoke()
+            }
+            onDismiss()
+        }
+        return
+    }
     LocalPlayerPlatform.current.ModalSheet(
         onDismissRequest = onDismiss,
         sheetMaxWidth = BottomSheetDefaults.SheetMaxWidth,

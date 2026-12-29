@@ -2,6 +2,13 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.desktop.state.playback.LyricsState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlinx.coroutines.launch
+import com.metrolist.shared.ui.player.ListeningStage
+import com.metrolist.shared.ui.player.StageTrack
+import com.metrolist.shared.utils.formatDuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -214,11 +221,44 @@ fun FullscreenPlayerView(
             else -> WindowInsets(0)
         }
 
+    val allowStage = (PlayerState.isFullscreen || UiState.isNativeFullscreen) &&
+        currentTrack != null && PlayerState.isExpanded && !UiState.videoFullscreenObscuresPlayer &&
+        !UiState.showPersistentPlayerDrawer && !LyricsState.showLyricsOffsetEditor
+    var stage by remember(allowStage) { mutableStateOf(false) }
+    val activity = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST) }
+    LaunchedEffect(allowStage) {
+        if (!allowStage) return@LaunchedEffect
+        kotlinx.coroutines.coroutineScope {
+            var timer: kotlinx.coroutines.Job? = null
+            fun reset() {
+                stage = false
+                timer?.cancel()
+                timer = launch { kotlinx.coroutines.delay(4200); stage = true }
+            }
+            reset()
+            activity.collect { reset() }
+        }
+    }
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
                 .background(baseBackgroundColor)
+                .onPreviewKeyEvent {
+                    val consume = stage
+                    if (allowStage) activity.tryEmit(Unit)
+                    consume
+                }
+                .pointerInput(allowStage) {
+                    if (allowStage) awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (stage) event.changes.forEach { it.consume() }
+                            activity.tryEmit(Unit)
+                        }
+                    }
+                }
                 .focusRequester(fullscreenFocusRequester)
                 .onFocusChanged { onBackgroundFocusChanged(it.isFocused) }
                 .clickable(
@@ -227,6 +267,30 @@ fun FullscreenPlayerView(
                     onClick = {},
                 ),
     ) {
+        if (stage && currentTrack != null) {
+            val song = currentTrack
+            val next = if (PlayerState.isCrossfading) PlayerState.queue.peekNext() else null
+            val desktop = DesktopDeviceConnect.manager
+            val session by desktop.remote.state.collectAsState()
+            val devices by desktop.state.collectAsState()
+            val output = (session.audioSinkId ?: session.targetId)?.takeIf { it != devices.localDeviceId }
+            val controller = session.controllerIds.firstOrNull { it != devices.localDeviceId }
+            val cast by PlayerState.castManager.state.collectAsState()
+            val target = cast.device?.name?.takeIf { cast.isConnected } ?: devices.peers.firstOrNull { it.id == output }?.name
+            val from = devices.peers.firstOrNull { it.id == controller }?.name
+            ListeningStage(
+                seedColor, song.title, song.artists.joinToString { it.name }, PlayerState.currentArtworkUrl,
+                com.metrolist.shared.state.SongLikeState.isLiked(song.id),
+                if (DesktopWave.active) stringResource(Res.string.bridge_wave) else song.queueSourceTitle,
+                isPlaying, UiState.showLyricsDrawer,
+                com.metrolist.shared.ui.player.playbackRouteLabel(target, from),
+                next?.let { StageTrack(it.id, it.title, it.artists.joinToString { artist -> artist.name }, it.previewThumbnailUrl) },
+                PlayerState.shuffleEnabled, when (PlayerState.repeatMode.name) { "ONE" -> 1; "ALL" -> 2; else -> 0 },
+                lyrics = { DesktopLyricsContent(textColor = Color.White) },
+                progress = { StageProgress() },
+            )
+            return@Box
+        }
         when (playerBackgroundStyle) {
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
@@ -403,5 +467,20 @@ fun FullscreenPlayerView(
                 modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun StageProgress() {
+    val elapsed by PlayerState.playbackPosition.collectAsState()
+    val total by PlayerState.playbackDuration.collectAsState()
+    androidx.compose.material3.LinearProgressIndicator(
+        progress = { (elapsed.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().height(5.dp),
+        color = Color.White, trackColor = Color.White.copy(.25f),
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
+        Text(formatDuration(elapsed), color = Color.White)
+        Text(formatDuration(total), color = Color.White)
     }
 }

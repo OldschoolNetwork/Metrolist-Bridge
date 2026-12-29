@@ -102,6 +102,9 @@ internal class NavigationRestorationViewModel(
 }
 
 class MainActivity : ComponentActivity() {
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        com.metrolist.android.ui.TvPlayerKey.handle(event) || super.dispatchKeyEvent(event)
+
     companion object {
         const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
         const val ACTION_PLAYLIST_IMPORT = "com.metrolist.music.action.PLAYLIST_IMPORT"

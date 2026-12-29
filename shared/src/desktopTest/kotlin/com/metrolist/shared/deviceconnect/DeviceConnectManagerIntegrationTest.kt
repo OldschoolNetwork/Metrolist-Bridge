@@ -43,6 +43,109 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
     @Test
+    fun qrLinkSurvivesSkippingProfileAndRestartWithoutApprovals() = runBlocking {
+        val key = "ABCDEFGHJKLMNPQR"
+        val phone = Settings(MapSettings())
+        val tv = Settings(MapSettings())
+        val account = { signedIdentity("phone") }
+        val left = manager(phone, account, LEFT_INFO)
+        val right = manager(tv, ::anonymousIdentity, RIGHT_INFO)
+        try {
+            left.beginInvitation(key, RIGHT_ID)
+            right.beginInvitation(key)
+            val link = connect(left, right)
+            left.awaitConnectedAndPaired(RIGHT_ID)
+            right.awaitConnectedAndPaired(LEFT_ID)
+            link.awaitProcessed { left.sendQrStep(RIGHT_ID, "link") }
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.qrStep.first { it == (LEFT_ID to "link") } }
+            link.awaitProcessed { right.sendQrStep(LEFT_ID, "ready") }
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.qrStep.first { it == (RIGHT_ID to "ready") } }
+            assertTrue(left.sendQrStep(RIGHT_ID, "skip"))
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.qrStep.first { it == (LEFT_ID to "skip") } }
+            assertFalse(phone.deviceConnectPairedDevices.contains(key))
+            assertFalse(tv.deviceConnectPairedDevices.contains(key))
+        } finally { release(left, right) }
+        val restoredPhone = manager(phone, account, LEFT_INFO)
+        val restoredTv = manager(tv, ::anonymousIdentity, RIGHT_INFO)
+        try {
+            connect(restoredPhone, restoredTv)
+            restoredTv.awaitConnectedAndPaired(LEFT_ID)
+            restoredPhone.awaitConnectedAndPaired(RIGHT_ID)
+        } finally { release(restoredPhone, restoredTv) }
+    }
+
+    @Test
+    fun qrLinkRejectsWrongOrExpiredInvitation() = runBlocking {
+        for (expired in listOf(false, true)) {
+            val left = manager(Settings(MapSettings()), { signedIdentity("phone") }, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val key = "ABCDEFGHJKLMNPQR"
+            try {
+                right.beginInvitation(key)
+                if (expired) right.endInvitation(key)
+                left.beginInvitation(if (expired) key else "ABCDEFGHJKLMNPQS", RIGHT_ID)
+                connect(left, right).awaitClosed()
+                assertTrue(left.state.value.pairedDevices.isEmpty())
+                assertTrue(right.state.value.pairedDevices.isEmpty())
+            } finally { release(left, right) }
+        }
+    }
+
+    @Test
+    fun qrTvLineSelectionWaitsForTimestampAndSupportsSeeking() {
+        val lines = listOf(1200L, 4000L, 8000L).map {
+            com.metrolist.shared.model.LyricsEntry(it, "line")
+        }
+        fun at(time: Long) = com.metrolist.shared.ui.player.tvLyricIndex(lines, time)
+        assertEquals(-1, at(1199L))
+        assertEquals(0, at(1200L))
+        assertEquals(2, at(8000L))
+        assertEquals(1, at(7999L))
+        assertEquals(-1, at(0L))
+    }
+
+    @Test
+    fun qrCastControlsRequireAnActiveSession() = runBlocking {
+        val tvSettings = Settings(MapSettings())
+        val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+        val right = manager(tvSettings, ::anonymousIdentity, RIGHT_INFO)
+        try {
+            left.remote.attach(MemoryPlaybackPort(playingState()))
+            right.remote.attach(MemoryPlaybackPort(DcLocalPlaybackState()))
+            pairAndAwaitPlaybackLink(left, right)
+            tvSettings.blockIncomingPlayback = true
+            left.remote.transferTo(RIGHT_ID)
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.remote.state.first { it.error == DcSyncError.NOT_ALLOWED } }
+            assertFalse(right.remote.isActive)
+            tvSettings.blockIncomingPlayback = false
+            left.remote.transferTo(RIGHT_ID)
+            val session = withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.remote.state.first { it.sessionId != null }.sessionId!! }
+            val visual = DcVisuals(session, "song", lyrics = true, translation = true)
+            left.sendVisuals(visual.copy(sessionId = "stale"))
+            left.sendVisuals(visual)
+            assertEquals(visual, withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.visuals.first() })
+            val transition = DcVisuals(session, "", mixing = true, durationMs = 3500, nextId = "next")
+            left.sendVisuals(transition)
+            assertEquals(transition, withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.visuals.first { it.mixing == true } })
+            left.sendVisuals(DcVisuals(session, "", mixing = false))
+            assertEquals(null, withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.visuals.first { it.mixing == false }.nextId })
+            right.sendVisuals(visual.copy(lyrics = false))
+            assertEquals(false, withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.visuals.first().lyrics })
+            right.remote.endIncoming("stale", LEFT_ID)
+            tvSettings.blockSender(LEFT_ID, true)
+            right.remote.endIncoming(session, LEFT_ID)
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.remote.state.first { it.sessionId == null } }
+            left.remote.transferTo(RIGHT_ID)
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.remote.state.first { it.error == DcSyncError.NOT_ALLOWED } }
+            assertFalse(right.remote.isActive)
+            tvSettings.blockSender(LEFT_ID, false)
+            left.remote.transferTo(RIGHT_ID)
+            withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.remote.state.first { it.sessionId != null } }
+            Unit
+        } finally { release(left, right) }
+    }
+
+    @Test
     fun pitchSyncUsesAuthenticatedCapabilityAndSurvivesTransfer() =
         runBlocking {
             for (supportsPitch in listOf(true, false)) {

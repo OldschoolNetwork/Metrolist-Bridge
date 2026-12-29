@@ -77,7 +77,9 @@ class PlaybackViewModel(
         viewModelScope.launch {
             combine(
                 currentSong.map { it?.thumbnail }.distinctUntilChanged(),
-                snapshotFlow { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
+                snapshotFlow { (Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme) ||
+                    Settings.shared.tvMemoryProfile || (Settings.shared.themeMode.name == "PURE_BLACK" &&
+                    Settings.shared.bridgeGlow && Settings.shared.bridgeGlowColor == "art") },
             ) { thumbnail, enabled -> thumbnail.takeIf { enabled } }
                 .distinctUntilChanged()
                 .collectLatestWhileVisible(artworkUiVisible(application)) { url ->

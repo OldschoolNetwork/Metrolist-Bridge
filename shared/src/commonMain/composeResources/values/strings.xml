@@ -1884,7 +1884,7 @@
 
     <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
     <!-- Translators: Heading for device connect in the Device Connect. -->
-    <string name="device_connect_title">Device Connect</string>
+    <string name="device_connect_title">Devices</string>
     <string name="device_connect_summary">Pair trusted devices on your local network. Connections are encrypted.</string>
     <!-- Translators: Label for beta in the Device Connect. -->
     <string name="device_connect_beta">Beta</string>
@@ -6090,4 +6090,57 @@
     <string name="tv_navigation_description">Keep tabs and the player together at the top. Turn off to use the side menu.</string>
     <string name="bridge_tv_crossfade_only">This TV has limited resources. Crossfade is available for local playback. A compatible phone can process AutoMix when casting.</string>
     <string name="bridge_tv_light_mix">This TV uses lightweight beat detection. A faster phone can mix the audio when casting.</string>
+    <string name="bridge_link_tv">Connect your phone</string>
+    <string name="bridge_link_camera">Open Metrolist on your phone. Go to Devices and choose Scan QR code.</string>
+    <string name="bridge_link_method">Link a TV or computer</string>
+    <string name="bridge_link_details">Scan the code on its screen. You can copy your profile after linking.</string>
+    <string name="bridge_link_direct">Link %1$s?</string>
+    <string name="bridge_link_trust">This device will be able to start playback and control music without another code. Only link devices you trust.</string>
+    <string name="bridge_link_approve">Link device</string>
+    <string name="bridge_link_busy">Connecting…</string>
+    <string name="bridge_link_choose">Copy your profile to %1$s?</string>
+    <string name="bridge_link_sensitive">Already linked. A copy includes your sign-in, API keys, subscriptions, settings and library. Confirm replacement on the TV.</string>
+    <string name="bridge_link_copy">Send a copy</string>
+    <string name="bridge_link_skip">Keep linked without copying</string>
+    <string name="bridge_link_choose_phone">Choose on your phone whether to send a profile. You can skip this step.</string>
+    <string name="bridge_link_ok">Devices linked</string>
+    <string name="bridge_link_ok_body">Select this device in Cast to play music here. No more codes needed.</string>
+    <string name="bridge_link_problem">Could not connect. Check that both devices are on the same Wi-Fi and scan a fresh code.</string>
+    <string name="bridge_link_copying">Transferring profile…</string>
+    <string name="bridge_link_restore">Apply backup?</string>
+    <string name="bridge_link_manual">Set up with remote</string>
+    <string name="bridge_link_block">Block connections to this device</string>
+    <string name="bridge_link_block_note">Block incoming playback and remote control. Keep saved devices.</string>
+    <string name="bridge_link_saved">My devices</string>
+    <string name="bridge_link_more">Other ways to connect</string>
+    <string name="bridge_link_local">Nearby</string>
+    <string name="bridge_link_options">Connection settings</string>
+    <string name="bridge_link_sync_lyrics">Sync lyrics visibility</string>
+    <string name="bridge_link_sync_translation">Sync lyrics translation and romanization</string>
+    <string name="bridge_link_show">Show pairing QR code</string>
+    <string name="bridge_link_expired">Code expired. Get a new one to continue.</string>
+    <string name="bridge_link_refresh">New QR code</string>
+    <string name="bridge_link_finish">Done</string>
+    <string name="bridge_link_copy_fail">Profile transfer failed. Your existing library is unchanged.</string>
+    <string name="bridge_link_off">Enable connections to link devices.</string>
+    <string name="bridge_link_confirm">Confirm linking on your phone. Copying data is optional.</string>
+    <string name="bridge_link_settings">Open settings</string>
+    <string name="tv_text">Lyrics</string>
+    <string name="tv_simple">Lightweight</string>
+    <string name="tv_hide_lyrics">Hide lyrics</string>
+    <string name="tv_no_animation">Off</string>
+    <string name="tv_lock">Keep controls visible</string>
+    <string name="tv_unlock">Hide controls when idle</string>
+    <string name="bridge_block_sender">Block incoming casts from %1$s</string>
+    <string name="bridge_end_sender">Disconnect from %1$s</string>
+    <string name="bridge_download_prompt">Download updates automatically. Android will ask before installing.</string>
+    <string name="bridge_glow">Ambient glow</string>
+    <string name="bridge_glow_color">Ambient glow color</string>
+    <string name="bridge_glow_art">Album artwork</string>
+    <string name="bridge_glow_white">White</string>
+    <string name="bridge_glow_blue">Blue</string>
+    <string name="bridge_glow_pink">Rose</string>
+    <string name="bridge_glow_amber">Amber</string>
+    <string name="bridge_glow_green">Mint</string>
+    <string name="bridge_glow_custom">Custom color</string>
 </resources>

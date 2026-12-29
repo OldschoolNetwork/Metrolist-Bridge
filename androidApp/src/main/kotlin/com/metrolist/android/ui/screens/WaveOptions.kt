@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import android.content.Context
 import com.metrolist.shared.settings.Settings
 import android.os.Build
@@ -183,7 +184,9 @@ internal fun WaveChoice(label: String, selected: Boolean, symbol: String, index:
     val i = when (symbol) { "tree" -> 6; "pumpkin" -> 8; "summer" -> 7; "ai" -> 10; else -> index.mod(chipInks.size) }
     val ink = Color(chipInks[i])
     val content = if (selected) Color.White else ink
-    FilterChip(selected, onClick, label = { Text(label) }, shape = RoundedCornerShape(18.dp),
+    FilterChip(selected, onClick, label = { Text(label) },
+        modifier = if (com.metrolist.shared.ui.LocalIsTv.current) Modifier.heightIn(min = 44.dp)
+            .tvFocusHighlight(RoundedCornerShape(18.dp)) else Modifier, shape = RoundedCornerShape(18.dp),
         leadingIcon = { WaveSymbol(symbol, content) },
         border = null, colors = FilterChipDefaults.filterChipColors(
             containerColor = Color(chipSurfaces[i]), labelColor = ink, selectedContainerColor = ink,

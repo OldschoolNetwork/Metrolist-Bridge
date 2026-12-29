@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @Composable
-internal fun AndroidBridgeLinkHost() {
+internal fun AndroidBridgeLinkHost(onboardingNext: (() -> Unit)? = null) {
     val context = LocalContext.current.applicationContext
     val database = koinInject<MusicDatabase>()
     val backup = remember(database) { BackupRestoreManager(context, database) }
@@ -42,13 +42,22 @@ internal fun AndroidBridgeLinkHost() {
         val uri = result.data?.getStringExtra("code")?.let(Uri::parse)
         if (uri?.scheme == "metrolist-bridge" && uri.host == "pair") {
             uri.getQueryParameter("id")?.let { id ->
-                com.metrolist.shared.deviceconnect.BridgeLinks.scan(id, uri.getQueryParameter("key").orEmpty())
+                com.metrolist.shared.deviceconnect.BridgeLinks.scan(id, uri.getQueryParameter("key").orEmpty(),
+                    uri.getQueryParameter("address").orEmpty(), uri.getQueryParameter("name").orEmpty())
             }
+        }
+    }
+    if (!tv && com.metrolist.shared.deviceconnect.BridgeLinks.launchScanner) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            com.metrolist.shared.deviceconnect.BridgeLinks.launchScanner = false
+            scanner.launch(android.content.Intent(context, BridgeScannerActivity::class.java))
         }
     }
     CompositionLocalProvider(com.metrolist.shared.ui.LocalIsTv provides tv) {
     BridgeLinkHost(
         manager = AndroidDeviceConnect.manager,
+            onboardingNext = onboardingNext,
+            restoreLinked = { file, sender -> backup.restore(file, profile = true, qrSender = sender).getOrThrow() },
         scanQr = if (tv) null else ({ scanner.launch(android.content.Intent(context, BridgeScannerActivity::class.java)) }),
         directory = File(context.noBackupFilesDir, "bridge-transfer"),
         backup = {

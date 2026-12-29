@@ -65,7 +65,17 @@ internal class StageWindow(
     }
 
     fun present() {
+        window?.let {
+            it.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+            it.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(it, false)
+        }
         show()
+        window?.apply {
+            setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            androidx.core.view.WindowCompat.getInsetsController(this, decorView)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
         owner.currentState = Lifecycle.State.RESUMED
         content.post(refresh)
     }

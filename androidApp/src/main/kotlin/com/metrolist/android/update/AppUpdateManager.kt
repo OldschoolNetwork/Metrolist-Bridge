@@ -542,9 +542,10 @@ object AppUpdateManager {
         context: Context,
         release: GitHubRelease,
         playbackActive: Flow<Boolean>,
+        onConfirmationRequired: (GitHubRelease) -> Unit,
     ) {
         // After a failed install (root revoked, Shizuku stopped) wait for the next launch instead of retrying hourly.
-        if (autoInstallFailed || !Settings.shared.autoInstallUpdates || !canInstallWithoutPrompt(context)) return
+        if (autoInstallFailed || !Settings.shared.autoInstallUpdates) return
         if (!autoInstallRunning.compareAndSet(false, true)) return
         try {
             backgroundUpdateKey = release.updateKey
@@ -559,7 +560,13 @@ object AppUpdateManager {
             playbackActive.first { !it }
             val downloaded = mutableState.value as? AppUpdateState.Downloaded ?: return
             if (downloaded.installing || playbackActive.first()) return
-            if (!Settings.shared.autoInstallUpdates || !canInstallWithoutPrompt(context)) return
+            if (!Settings.shared.autoInstallUpdates) return
+            if (!canInstallWithoutPrompt(context)) {
+                // Keep the verified APK ready and make the existing install prompt visible.
+                backgroundUpdateKey = null
+                onConfirmationRequired(downloaded.release)
+                return
+            }
             if (!install(context, downloaded)) autoInstallFailed = true
         } finally {
             autoInstallRunning.set(false)

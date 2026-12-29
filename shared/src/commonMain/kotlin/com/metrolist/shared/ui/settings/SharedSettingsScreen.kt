@@ -11,6 +11,9 @@
 
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -65,6 +68,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import com.metrolist.shared.ui.theme.LocalAmbientGlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -223,7 +227,7 @@ internal fun SharedSettingsRegistryScreen(
     var containerWidth by remember { mutableIntStateOf(0) }
     val hingeSplit = rememberHingeSplitState()
     val expanded =
-        !host.singlePane &&
+        LocalIsTv.current || !host.singlePane &&
             (
                 with(LocalDensity.current) { containerWidth.toDp() }.widthBreakpoint >= AdaptiveWidthBreakpoint.EXPANDED ||
                     hingeSplit.splitsPanes
@@ -250,7 +254,8 @@ internal fun SharedSettingsRegistryScreen(
                         registry = registry,
                         selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
                         bottomContentPadding = host.bottomContentPadding,
-                        onPageSelected = { openPage(it) },
+                        preview = { if (it !in host.externalPages && registry[it]?.custom == false) openPage(it) },
+                    onPageSelected = { openPage(it) },
                         onSearchResultSelected = { pageId, itemId ->
                             openPage(pageId, highlightedId = itemId)
                         },
@@ -391,8 +396,8 @@ private fun CompactSettingsHome(
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.background(MaterialTheme.colorScheme.surface).ambientGlow().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Color.Transparent,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = {
@@ -435,7 +440,7 @@ private fun CompactSettingsHome(
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (LocalAmbientGlow.current != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 scrollBehavior = scrollBehavior,
@@ -495,8 +500,8 @@ private fun CompactSettingsDetail(
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.background(MaterialTheme.colorScheme.surface).ambientGlow().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Color.Transparent,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(page.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight) },
@@ -519,7 +524,7 @@ private fun CompactSettingsDetail(
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (LocalAmbientGlow.current != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 scrollBehavior = scrollBehavior,
@@ -565,6 +570,7 @@ private fun CompactSettingsDetail(
 private fun SettingsNavigationPane(
     registry: SettingsUiRegistry,
     selectedPageId: SettingsPageId?,
+    preview: (SettingsPageId) -> Unit,
     bottomContentPadding: Dp,
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
@@ -597,6 +603,7 @@ private fun SettingsNavigationPane(
                             NavigationPaneItem(
                                 page = page,
                                 selected = pageId == selectedPageId,
+                            preview = { preview(pageId) },
                                 first = index == 0,
                                 last = index == group.pages.lastIndex,
                                 onClick = { onPageSelected(pageId) },
@@ -1179,21 +1186,23 @@ private fun SettingsItemRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(first, last, pressed)
+    val tvFocus by interactionSource.collectIsFocusedAsState()
+    val focus = tvFocus && LocalIsTv.current
     val background by animateColorAsState(
         targetValue =
-            if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.settingsRowContainerColor(pressed),
+            if (focus) Color(0xFFE6E6EB) else if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.settingsRowContainerColor(pressed),
         label = "settingsItemRow",
     )
     val titleColor by animateColorAsState(
-        if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        if (focus) Color.Black else if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         label = "settingsItemTitle",
     )
     val descriptionColor by animateColorAsState(
-        if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (focus) Color.Black else if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "settingsItemDescription",
     )
     val valueColor by animateColorAsState(
-        if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+        if (focus) Color.Black else if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
         label = "settingsItemValue",
     )
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1215,7 +1224,7 @@ private fun SettingsItemRow(
                     .heightIn(min = 72.dp)
                     .clip(shape)
                     .background(background)
-                    .focusOutline(shape)
+                    .focusOutline(shape, focused = if (LocalIsTv.current) false else null)
                     .then(
                         if (item.control == SettingsControl.SWITCH && item.checked != null) {
                             Modifier.toggleable(
@@ -1357,12 +1366,18 @@ private fun SettingsItemRow(
 private fun NavigationPaneItem(
     page: SettingsPageRegistration,
     selected: Boolean,
+    preview: () -> Unit,
     first: Boolean,
     last: Boolean,
     onClick: () -> Unit,
 ) {
+    val tv = LocalIsTv.current
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) { if (tv && focused && !selected) preview() }
+    val ink = if (tv && focused) MaterialTheme.colorScheme.onPrimary else if (selected)
+        MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     val background by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        if (tv && focused) MaterialTheme.colorScheme.primary else if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         label = "settingsNavigationItem",
     )
     Row(
@@ -1372,7 +1387,8 @@ private fun NavigationPaneItem(
                 .heightIn(min = 64.dp)
                 .clip(connectedShape(first, last, outer = 20.dp, inner = 5.dp))
                 .background(background)
-                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+                .onFocusChanged { focused = it.isFocused }
+                .selectable(selected = selected, interactionSource = null, indication = ripple(), role = Role.Tab, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1380,14 +1396,14 @@ private fun NavigationPaneItem(
             Icon(
                 imageVector = page.icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = ink,
                 modifier = Modifier.size(24.dp),
             )
         }
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                page.title,
+                page.title, color = ink,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )
@@ -1395,7 +1411,7 @@ private fun NavigationPaneItem(
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ink.copy(alpha = .78f),
                 )
             }
         }

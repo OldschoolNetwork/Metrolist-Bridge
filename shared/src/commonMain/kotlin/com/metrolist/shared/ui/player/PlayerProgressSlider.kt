@@ -329,7 +329,7 @@ object DjMixStatus {
 }
 
 @Composable
-private fun MixingLabel(foreground: Color, accent: Color, style: TextStyle) {
+internal fun MixingLabel(foreground: Color, accent: Color, style: TextStyle) {
     val loop = rememberInfiniteTransition(label = "DJ")
     val phase by loop.animateFloat(
         0f, 1f, infiniteRepeatable(tween(1650, easing = LinearEasing)), label = "Mixing",

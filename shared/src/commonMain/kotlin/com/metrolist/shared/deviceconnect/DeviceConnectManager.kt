@@ -213,6 +213,8 @@ class DeviceConnectManager
                 localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
                 send = ::sendPlayback,
                 useLegacyShuffle = { settings.useLegacyShuffle },
+                blockIncoming = { settings.blockIncomingPlayback },
+                blockedSender = { it in settings.blockedSenders() },
                 defaultDeviceId = {
                     settings.deviceConnectDefaultDeviceId.takeIf { id ->
                         state.value.pairedDevices.any { it.deviceId == id }
@@ -380,6 +382,62 @@ class DeviceConnectManager
                         pairingRequests = emptyList(),
                     )
             }
+        }
+
+        // QR invitations exist only while their screen is open. They never enter
+        // discovery, the pair store or the wire. Proofs bind roles, IDs and this handshake.
+        private class Invitation(val key: String, val target: String?, val expires: kotlin.time.TimeMark) {
+            val peer = MutableStateFlow(target)
+            fun valid(id: String, incoming: Boolean): Boolean =
+                (target == null) == incoming && !expires.hasPassedNow() && (peer.value == null || peer.value == id)
+            fun claim(id: String) = peer.compareAndSet(null, id) || peer.value == id
+        }
+
+        private val invitation = MutableStateFlow<Invitation?>(null)
+        private val _qrStep = MutableStateFlow<Pair<String, String>?>(null)
+        val qrStep = _qrStep.asStateFlow()
+
+        fun beginInvitation(key: String, target: String? = null) {
+            require(key.matches(Regex("[A-Z2-9]{16}")) && (target == null || isValidDeviceId(target)))
+            _qrStep.value = null
+            invitation.value = Invitation(key, target, pairingTimeSource.markNow() + 180000.milliseconds)
+        }
+
+        fun endInvitation(key: String) {
+            val current = invitation.value ?: return
+            if (current.key == key && invitation.compareAndSet(current, null)) _qrStep.value = null
+        }
+
+        fun connectInvitation(id: String, address: String, label: String) {
+            if (invitation.value?.target != id || !isValidDeviceId(id)) return
+            val endpoint = parseDeviceConnectEndpoint(address)
+            if (endpoint == null) pair(id) else scope.launch {
+                connectTo(endpoint.host, endpoint.port, id, label, "", allowNewPairing = true)
+            }
+        }
+
+        suspend fun sendQrStep(peerId: String, step: String): Boolean {
+            val link = stateMutex.withLock {
+                connections.values.firstOrNull { it.device.id == peerId && it.bridgeReady() }
+            } ?: return false
+            return link.sendQr(step)
+        }
+
+        private val _visuals = kotlinx.coroutines.flow.MutableSharedFlow<DcVisuals>(
+            replay = 1, extraBufferCapacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+        )
+        val visuals: kotlinx.coroutines.flow.SharedFlow<DcVisuals> = _visuals
+
+        private fun participates(peerId: String, session: String): Boolean {
+            val route = remote.state.value
+            return route.sessionId == session && (peerId == route.targetId || peerId in route.controllerIds)
+        }
+
+        suspend fun sendVisuals(update: DcVisuals) {
+            val links = stateMutex.withLock {
+                connections.values.filter { it.bridgeReady() && participates(it.device.id, update.sessionId) }
+            }
+            for (link in links) link.sendVisual(update)
         }
 
         fun pair(deviceId: String) {
@@ -1262,6 +1320,11 @@ class DeviceConnectManager
             @Volatile private var intentionalClosure = false
 
             @Volatile private var playbackVersion = 0
+            @Volatile private var bridgeUi = false
+            private var offeredInvitation: Invitation? = null
+            private var verifiedQr = false
+
+            fun bridgeReady() = supportsPlayback() && bridgeUi
             private val playbackAssembler = DeviceConnectPlaybackAssembler()
             private val playbackReceiveMutex = Mutex()
             private var playbackTimeoutJob: Job? = null
@@ -1456,6 +1519,23 @@ class DeviceConnectManager
                         onDeviceInfo(payload)
                     }
 
+                    is QrStepPayload -> {
+                        if (!bridgeReady()) return
+                        val qr = invitation.value ?: return
+                        val receiving = qr.target == null
+                        if (!qr.valid(device.id, receiving)) return
+                        if (if (receiving) payload.step !in listOf("link", "skip", "copy") else payload.step != "ready") return
+                        val transcript = transcriptHash ?: return
+                        val mine = localInfo?.deviceId ?: return
+                        if (deviceConnectProofMatches(qr.key.encodeToByteArray(), payload.proof, "qr-" + payload.step,
+                                peerRole, device.id, mine, transcript) && qr.claim(device.id)) {
+                            _qrStep.value = device.id to payload.step
+                        }
+                    }
+                    is DcVisuals -> {
+                        if (bridgeReady() && participates(device.id, payload.sessionId) && payload.songId.length <= 256 &&
+                            payload.durationMs in 0..60000) _visuals.tryEmit(payload)
+                    }
                     is MixAudioPayload -> {
                     val route = remote.state.value
                     if (!supportsPlayback() || route.audioSinkId == null || route.sessionId != payload.sessionId) return
@@ -1645,9 +1725,13 @@ class DeviceConnectManager
                 val pair = pairStoreMutex.withLock { pairStore.find(peer.deviceId, identity) }
                 savedPair = pair
                 localHasPair = pair != null
+                offeredInvitation = invitation.value?.takeIf { it.valid(peer.deviceId, isIncoming) }
                 val payload =
                     IdentityPayload(
                         fingerprint = identity.fingerprint,
+                        invitationProof = offeredInvitation?.let {
+                            deviceConnectProof(it.key.encodeToByteArray(), "qr-link", localRole, info.deviceId, peer.deviceId, transcript)
+                        }.orEmpty(),
                         accountProof =
                             if (identity.anonymous || !identity.resolved) {
                                 ""
@@ -1710,7 +1794,15 @@ class DeviceConnectManager
                                 transcriptHash = transcript,
                             )
                     }
-                if (!sameMode || !sameFingerprint || !proofValid) {
+                val qr = offeredInvitation
+                verifiedQr = codePairing && qr != null && invitation.value === qr &&
+                    qr.valid(peer.deviceId, isIncoming) && payload.invitationProof.isNotEmpty() &&
+                    deviceConnectProofMatches(qr.key.encodeToByteArray(), payload.invitationProof,
+                        "qr-link", peerRole, peer.deviceId, info.deviceId, transcript) && qr.claim(peer.deviceId)
+                // Previously linked devices must still pass the saved, mutually authenticated reconnect.
+                val qrReconnect = codePairing && localHasPair && payload.hasPair && savedPair?.qrLinked == true
+                if ((!verifiedQr && !isIncoming && qr != null) ||
+                    ((!sameMode || !sameFingerprint) && !verifiedQr && !qrReconnect) || !proofValid) {
                     logWarn("$logTag account mismatch; pairing was rejected.")
                     notifyPeerState(peer.deviceId, device.name, PeerState.ACCOUNT_MISMATCH)
                     rejectAndClose(REJECT_ACCOUNT_MISMATCH)
@@ -1823,8 +1915,8 @@ class DeviceConnectManager
                 pairRequestSent = true
                 startPairingTimeout()
                 if (!sendPairRequest()) return
-                val requiresApproval = requiresCodeApproval()
-                publishPairingRequest(requiresApproval = requiresApproval)
+                val requiresApproval = !verifiedQr && requiresCodeApproval()
+                if (!verifiedQr) publishPairingRequest(requiresApproval = requiresApproval)
                 if (!requiresApproval) {
                     localPairApproved = true
                     if (!sendPairApproval()) return
@@ -1856,7 +1948,10 @@ class DeviceConnectManager
                 }
                 pairRequestReceived = true
                 startPairingTimeout()
-                publishPairingRequest(requiresApproval = true)
+                if (verifiedQr) {
+                    localPairApproved = true
+                    if (sendPairApproval()) commitPairIfReady()
+                } else publishPairingRequest(requiresApproval = true)
             }
 
             private suspend fun sendPairRequest(): Boolean {
@@ -1974,6 +2069,7 @@ class DeviceConnectManager
                             peerDeviceId = peer.deviceId,
                             peerDeviceName = device.name,
                             peerModel = device.model,
+                            qrLinked = verifiedQr,
                             identity = identity,
                             secret = secret,
                         )
@@ -2193,6 +2289,7 @@ class DeviceConnectManager
                     return
                 }
                 stateMutex.withLock {
+                    bridgeUi = payload.supportsBridgeUi
                     playbackVersion = payload.playbackVersion
                     if (supportsPlayback()) {
                         playbackPeers.add(device.id)
@@ -2248,6 +2345,16 @@ class DeviceConnectManager
                 }
             }
 
+            suspend fun sendQr(step: String): Boolean {
+                val qr = invitation.value ?: return false
+                if (!qr.valid(device.id, qr.target == null) || qr.peer.value != device.id) return false
+                val proof = deviceConnectProof(qr.key.encodeToByteArray(), "qr-" + step, localRole,
+                    localInfo?.deviceId ?: return false, device.id, transcriptHash ?: return false)
+                return sendPostAuthEncrypted(DcMessageTypes.QR_STEP, QrStepPayload(step, proof))
+            }
+
+            suspend fun sendVisual(update: DcVisuals) = sendPostAuthEncrypted(DcMessageTypes.VISUALS, update)
+
             suspend fun sendMix(payload: MixAudioPayload): Boolean {
             if (!supportsPlayback()) return false
             return sendPostAuthEncrypted(DcMessageTypes.MIX_AUDIO, payload)
@@ -2295,6 +2402,7 @@ class DeviceConnectManager
                     DcMessageTypes.DEVICE_INFO,
                     info.copy(
                         mixScore = remote.mixScore,
+                        supportsBridgeUi = true,
                         playbackVersion = advertisedPlaybackVersion,
                         supportsPlaybackClock = supportsPlaybackClock,
                         supportsPlaybackPitch = supportsPlaybackPitch,
