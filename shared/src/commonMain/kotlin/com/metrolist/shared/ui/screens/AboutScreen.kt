@@ -77,6 +77,7 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about_play_favorite_song
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.bridge_author
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
 import com.metrolist.shared.generated.resources.build_type_release
@@ -216,6 +217,24 @@ fun AboutScreen(
                 text = text,
                 onOpenLink = openCommunityLink,
             )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(role = Role.Button) {
+                    runCatching { uriHandler.openUri("https://github.com/OldschoolNetwork/Metrolist-Bridge") }
+                },
+                shape = MaterialTheme.shapes.large,
+                color = colorScheme.secondaryContainer,
+                contentColor = colorScheme.onSecondaryContainer,
+            ) {
+                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("JustMax", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.bridge_author), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text("GitHub", style = MaterialTheme.typography.labelLarge)
+                    Icon(MetrolistIcons.Outlined.ChevronRight, null)
+                }
+            }
 
             CollaboratorsList(
                 contributors = listOf(AboutContributors.lead),

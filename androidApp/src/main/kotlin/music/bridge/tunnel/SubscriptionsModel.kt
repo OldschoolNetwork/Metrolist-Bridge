@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.generated.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
@@ -216,6 +217,7 @@ internal class SubscriptionsModel(
 
     private fun update(
         success: () -> Unit = {},
+        persistOnExit: Boolean = false,
         change: (Subscriptions) -> Subscriptions,
     ) {
         if (busy) return
@@ -224,8 +226,11 @@ internal class SubscriptionsModel(
         viewModelScope.launch {
             try {
                 val current = state
+                // A local mode switch must finish saving even if the user immediately leaves.
+                // Downloads and server tests remain cancellable.
+                val io = if (persistOnExit) Dispatchers.IO + NonCancellable else Dispatchers.IO
                 state =
-                    withContext(Dispatchers.IO) {
+                    withContext(io) {
                         val next = change(current)
                         ensureActive()
                         store.write(next)
@@ -262,7 +267,11 @@ internal class SubscriptionsModel(
 
     fun select(id: String) = update { it.copy(selected = id) }
 
-    fun mode(vpn: Boolean) = update { it.copy(vpn = vpn) }
+    fun mode(vpn: Boolean) {
+        if (state.vpn != vpn && TunnelEngine.request == null) {
+            update(persistOnExit = true) { it.copy(vpn = vpn) }
+        }
+    }
 
     fun connect() {
         val server = state.server ?: return

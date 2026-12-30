@@ -132,6 +132,10 @@ fun SettingsScreen(
     onNavigateToArtist: (String) -> Unit = {},
     initialPage: SettingsPageId? = null,
 ) {
+    if (initialPage == SettingsPageId.DEVICE_CONNECT && com.metrolist.shared.ui.LocalIsTv.current) {
+        com.metrolist.shared.ui.settings.TvDevicesScreen(rememberDeviceConnectSettingsHost(), onNavigateBack)
+        return
+    }
     val pageViewModels = rememberViewModelStoreProvider()
     var currentPage by remember { mutableStateOf<SettingsPageId?>(null) }
     val formatFileSize = rememberFileSizeFormatter()

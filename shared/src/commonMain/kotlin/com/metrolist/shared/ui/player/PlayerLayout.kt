@@ -289,42 +289,28 @@ internal fun TabletPlayerContent(
                 TvPlayerActivity.hidden = true
             }
         }
-        if (idle) {
-            ListeningStage(
-                uiState.dominantColor, currentSong?.title.orEmpty(),
-                currentSong?.artists?.joinToString { it.name }.orEmpty(), currentSong?.displayThumbnail,
-                isLiked || (fromLikes && !removedHere), source, isPlaying, lyrics, receiver,
-                next?.let { StageTrack(it.id, it.title, it.artists, it.thumbnail) }, isShuffleOn, repeatMode,
-                lyrics = { StageLyrics.Document(viewModel, uiState, Modifier.fillMaxSize()) },
-                progress = { StageLyrics.Progress(viewModel, uiState) },
-            )
-            return
+        androidx.compose.runtime.LaunchedEffect(idle, tvIdleAllowed) {
+            if (!idle && TvPlayerActivity.interaction > 0 && tvIdleAllowed) {
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { control.requestFocus() }
+            }
         }
-        val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
-        androidx.compose.runtime.LaunchedEffect(Unit) {
-            reveal.animateTo(1f, androidx.compose.animation.core.tween(230))
-            if (TvPlayerActivity.interaction > 0 && tvIdleAllowed) runCatching { control.requestFocus() }
-        }
-        Column(
-            Modifier.fillMaxSize().stageWash(uiState.dominantColor).padding(horizontal = 44.dp, vertical = 20.dp)
-                .graphicsLayer { alpha = reveal.value },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-                StageSource(source?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.now_playing),
-                    isPlaying, Modifier.align(Alignment.CenterStart).fillMaxWidth(.27f))
-                if (lyrics && next != null) {
-                Box(Modifier.fillMaxWidth(.43f), contentAlignment = Alignment.Center) { TvNextTrack(next) }
-            } else if (!receiver.isNullOrBlank()) {
-                    Row(Modifier.fillMaxWidth(.45f), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center) {
-                        Icon(MetrolistIcons.Outlined.Cast, null, Modifier.size(18.dp), tint = ink)
-                        Spacer(Modifier.width(8.dp))
-                        Text(receiver, color = ink, style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+        ListeningStage(
+            uiState.dominantColor, currentSong?.title.orEmpty(),
+            currentSong?.artists?.joinToString { it.name }.orEmpty(), currentSong?.displayThumbnail,
+            isLiked || (fromLikes && !removedHere), source, isPlaying, lyrics, receiver,
+            next?.let { StageTrack(it.id, it.title, it.artists, it.thumbnail) }, isShuffleOn, repeatMode,
+            lyrics = {
+                Column(Modifier.fillMaxSize()) {
+                    TvLyricWindow(viewModel, uiState, Modifier.fillMaxWidth().weight(1f).clipToBounds())
+                    if (showLyricsOffsetEditor) LyricsOffsetEditor(offsetMs = uiState.lyricsOffsetMs,
+                        onOffsetChange = onLyricsOffsetChange, onDone = onDoneLyricsOffset, contentColor = ink)
                 }
-                Row(Modifier.align(Alignment.CenterEnd).background(ink.copy(.11f), CircleShape).padding(3.dp),
+            },
+            progress = { TvTimeline(viewModel, currentSong?.id, duration, uiState.isLive, idle) },
+            idle = idle,
+            actions = {
+                Row(Modifier.background(ink.copy(.11f), CircleShape).padding(3.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     TvDeckButton(if (locked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
                         stringResource(if (locked) Res.string.tv_unlock else Res.string.tv_lock), ink,
@@ -332,92 +318,46 @@ internal fun TabletPlayerContent(
                     TvDeckButton(MetrolistIcons.Default.Close, stringResource(Res.string.close), ink,
                         small = true, onClick = onClose)
                 }
-            }
-            Row(Modifier.fillMaxWidth().weight(1f).padding(top = 14.dp, bottom = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                @Composable fun sleeve(modifier: Modifier) {
-                    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-                        val edge = minOf(maxWidth, maxHeight)
-                        val cover = Modifier.size(edge).clip(RoundedCornerShape(18.dp))
-                        currentSong?.displayThumbnail?.let { url ->
-                            coil3.compose.AsyncImage(model = url, contentDescription = stringResource(Res.string.album_art),
-                                modifier = cover, contentScale = ContentScale.Crop)
-                        }
+            },
+            controls = {
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TvDeckButton(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), ink, selected = lyrics) {
+                        onIsLyricsVisibleChange(!lyrics)
+                    }
+                    TvDeckButton(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), ink,
+                        selected = castState.isConnected || !receiver.isNullOrBlank(), onClick = onOpenCast)
+                    Spacer(Modifier.weight(1f))
+                    TvDeckButton(MetrolistIcons.Rounded.Shuffle, stringResource(Res.string.shuffle), ink, selected = isShuffleOn) {
+                        viewModel.toggleShuffle()
+                    }
+                    TvDeckButton(MetrolistIcons.Rounded.SkipPrevious, stringResource(Res.string.previous), ink) { viewModel.previous() }
+                    TvDeckButton(if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        stringResource(if (isPlaying) Res.string.pause else Res.string.play), ink,
+                        modifier = Modifier.focusRequester(control), main = true) { viewModel.togglePlayPause() }
+                    TvDeckButton(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), ink) { viewModel.next() }
+                    TvDeckButton(if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                        stringResource(Res.string.repeat), ink, selected = repeatMode != 0) { viewModel.toggleRepeat() }
+                    Spacer(Modifier.weight(1f))
+                    TvDeckButton(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.queue), ink, onClick = onOpenQueue)
+                    Box {
+                        TvDeckButton(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options), ink,
+                            modifier = Modifier.focusRequester(overflow)) { expanded = true }
+                    if (expanded) TvPlayerMenu(viewModel, uiState, isLiked || (fromLikes && !removedHere), close = { expanded = false },
+                        like = {
+                            if (fromLikes && !removedHere && !isLiked) {
+                                currentSong?.id?.let { com.metrolist.shared.state.SongLikeState.removeQueueLike(it) }
+                            } else onToggleLike()
+                            removedHere = !removedHere
+                        }, artist = onNavigateToArtist, album = onNavigateToAlbum,
+                        timer = onShowSleepTimer, cast = onOpenCast, share = onShareSong, lyricsOptions = onShowLyricsMenu,
+                        songOptions = onShowPlayerMenu)
                     }
                 }
-                @Composable fun metadata(center: Boolean) {
-                    Text(currentSong?.title ?: stringResource(Res.string.unknown),
-                        Modifier.fillMaxWidth(), color = ink, fontWeight = FontWeight.Bold,
-                        fontSize = if (center) 21.sp else 36.sp, lineHeight = if (center) 25.sp else 41.sp,
-                        textAlign = if (center) TextAlign.Center else TextAlign.Start,
-                        maxLines = if (center) 1 else 3, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(if (center) 4.dp else 10.dp))
-                    Text(currentSong?.artists?.joinToString { it.name }.orEmpty(),
-                        style = if (center) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
-                        color = ink.copy(alpha = .75f), textAlign = if (center) TextAlign.Center else TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (lyrics) {
-                    Column(Modifier.weight(.38f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        sleeve(Modifier.fillMaxWidth().weight(1f))
-                        Spacer(Modifier.height(14.dp))
-                        metadata(true)
-                    }
-                    Column(Modifier.weight(.62f).fillMaxHeight()) {
-                        TvLyricWindow(viewModel, uiState, Modifier.fillMaxWidth().weight(1f).clipToBounds())
-                        if (showLyricsOffsetEditor) LyricsOffsetEditor(offsetMs = uiState.lyricsOffsetMs,
-                            onOffsetChange = onLyricsOffsetChange, onDone = onDoneLyricsOffset, contentColor = ink)
-                    }
-                } else {
-                    sleeve(Modifier.weight(.42f).fillMaxHeight())
-                Column(Modifier.weight(.58f), verticalArrangement = Arrangement.Center) {
-                    metadata(false)
-                    androidx.compose.animation.AnimatedVisibility(visible = next != null) {
-                        next?.let { Box(Modifier.padding(top = 16.dp)) { TvNextTrack(it) } }
-                    }
-                }
-                }
-            }
-            TvTimeline(viewModel, currentSong?.id, duration, uiState.isLive)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TvDeckButton(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), ink, selected = lyrics) {
-                    onIsLyricsVisibleChange(!lyrics)
-                }
-                TvDeckButton(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), ink,
-                    selected = castState.isConnected || !receiver.isNullOrBlank(), onClick = onOpenCast)
-                Spacer(Modifier.weight(1f))
-                TvDeckButton(MetrolistIcons.Rounded.Shuffle, stringResource(Res.string.shuffle), ink, selected = isShuffleOn) {
-                    viewModel.toggleShuffle()
-                }
-                TvDeckButton(MetrolistIcons.Rounded.SkipPrevious, stringResource(Res.string.previous), ink) { viewModel.previous() }
-                TvDeckButton(if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    stringResource(if (isPlaying) Res.string.pause else Res.string.play), ink,
-                    modifier = Modifier.focusRequester(control), main = true) { viewModel.togglePlayPause() }
-                TvDeckButton(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), ink) { viewModel.next() }
-                TvDeckButton(if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
-                    stringResource(Res.string.repeat), ink, selected = repeatMode != 0) { viewModel.toggleRepeat() }
-                Spacer(Modifier.weight(1f))
-                TvDeckButton(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.queue), ink, onClick = onOpenQueue)
-                Box {
-                    TvDeckButton(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options), ink,
-                        modifier = Modifier.focusRequester(overflow)) { expanded = true }
-                if (expanded) TvPlayerMenu(viewModel, uiState, isLiked || (fromLikes && !removedHere), close = { expanded = false },
-                    like = {
-                        if (fromLikes && !removedHere && !isLiked) {
-                            currentSong?.id?.let { com.metrolist.shared.state.SongLikeState.removeQueueLike(it) }
-                        } else onToggleLike()
-                        removedHere = !removedHere
-                    }, artist = onNavigateToArtist, album = onNavigateToAlbum,
-                    timer = onShowSleepTimer, cast = onOpenCast, share = onShareSong, lyricsOptions = onShowLyricsMenu,
-                    songOptions = onShowPlayerMenu)
-                }
-            }
-        }
+            },
+        )
         return
     }
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L

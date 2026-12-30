@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -107,13 +110,19 @@ internal fun TvNavigationScaffold(
         add(TvAction(stringResource(Res.string.settings), MetrolistIcons.Outlined.Settings, Screen.Settings))
     }
     if (com.metrolist.shared.settings.Settings.shared.bridgeTvFloating && (visible || onOpenPlayer != null)) {
+        val backdrop = if (visible && android.os.Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
         Box(modifier) {
-            Box(Modifier.fillMaxSize().padding(top = if (visible) 0.dp else 76.dp)) {
+            val contentModifier = if (backdrop == null) Modifier else Modifier.drawWithContent {
+                backdrop.record { this@drawWithContent.drawContent() }
+                drawLayer(backdrop)
+            }
+            Box(Modifier.fillMaxSize().padding(top = if (visible) 0.dp else 88.dp).background(colors.surface).then(contentModifier)) {
                 CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
             }
             TvFloatingDock(
                 contentFocus = contentFocusRequester,
                 playerFocus = bottomExitFocusRequester, expand = onOpenPlayer,
+                hasTabs = visible && items.isNotEmpty(), backdrop = backdrop,
             ) {
                 if (visible) actions.take(items.size).forEachIndexed { index, item ->
                     val screen = checkNotNull(item.screen)

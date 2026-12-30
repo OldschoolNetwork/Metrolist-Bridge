@@ -522,6 +522,8 @@
     <!-- Translators: Supporting text beneath the auto skip next on error option in the settings. -->
     <string name="auto_skip_next_on_error_desc">Continue playback when a song fails to play</string>
     <!-- Translators: Imperative action label for stop music on task clear in the settings. -->
+    <string name="play_alongside_apps">Play alongside games and other apps</string>
+    <string name="play_alongside_apps_summary">Keep music playing when another app requests audio focus. You may hear both apps at once.</string>
     <string name="stop_music_on_task_clear">Stop music on task clear</string>
 
     <!-- Translators: Settings-home destination for cache and download storage. -->
@@ -6143,4 +6145,5 @@
     <string name="bridge_glow_amber">Amber</string>
     <string name="bridge_glow_green">Mint</string>
     <string name="bridge_glow_custom">Custom color</string>
+    <string name="bridge_author">Mod author (founder of Oldschool Network)</string>
 </resources>

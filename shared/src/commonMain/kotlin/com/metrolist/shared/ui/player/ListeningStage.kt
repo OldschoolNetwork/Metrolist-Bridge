@@ -73,6 +73,9 @@ fun ListeningStage(
     source: String?, playing: Boolean, showLyrics: Boolean, route: String?,
     incoming: StageTrack?, shuffle: Boolean, repeat: Int,
     lyrics: @Composable () -> Unit, progress: @Composable () -> Unit,
+    idle: Boolean = true,
+    actions: (@Composable () -> Unit)? = null,
+    controls: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val scale = minOf(constraints.maxWidth / 1184f, constraints.maxHeight / 666f).coerceAtLeast(.5f)
@@ -84,25 +87,47 @@ fun ListeningStage(
             if (showLyrics) 1f else 0f, tween(620, easing = FastOutSlowInEasing), label = "stage layout"
         )
 
-        Box(
+        val stage by animateFloatAsState(
+            targetValue = if (idle) 1f else 0f,
+            animationSpec = tween(if (idle) 420 else 280, easing = FastOutSlowInEasing),
+            label = "TV control deck",
+        )
+        BoxWithConstraints(
             Modifier.fillMaxSize().stageWash(seed).padding(horizontal = 56.dp, vertical = 28.dp)
         ) {
+            val footer = if (controls == null) 0.dp else 132.dp * (1f - stage)
+            val headerTravel = maxWidth * .74f
             Box(Modifier.fillMaxWidth().height(78.dp), contentAlignment = Alignment.Center) {
-                Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically,
+                if (stage > 0f) Row(Modifier.align(Alignment.CenterStart).graphicsLayer {
+                    alpha = ((stage - .6f) * 2.5f).coerceIn(0f, 1f)
+                }, verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Image(painterResource(Res.drawable.logo), null, Modifier.size(36.dp))
                     Text(stringResource(Res.string.app_name), color = textColor, style = type.headlineSmall, fontWeight = FontWeight.Bold)
                 }
-                Row(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.26f), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                    StageSource(source, playing, Modifier.weight(1f, fill = false))
-                    if (shuffle) Status(MetrolistIcons.Filled.Shuffle, stringResource(Res.string.shuffle))
-                    if (repeat == 1) Status(MetrolistIcons.Filled.RepeatOne, stringResource(Res.string.repeat_mode_one))
-                    else if (repeat == 2) Status(MetrolistIcons.Filled.Repeat, stringResource(Res.string.repeat_mode_all))
+                if (actions != null && (!idle || stage < 1f)) {
+                    Box(Modifier.align(Alignment.CenterEnd).graphicsLayer {
+                        alpha = (1f - stage * 3).coerceAtLeast(0f)
+                        translationY = -size.height * stage
+                    }) { actions() }
                 }
-                StageNext(incoming, Modifier.fillMaxWidth(.44f), route)
+                Row(Modifier.align(Alignment.CenterStart).offset(x = headerTravel * stage)
+                    .fillMaxWidth(.26f).graphicsLayer { alpha = kotlin.math.abs(stage * 2f - 1f) }, verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, if (stage > .5f) Alignment.End else Alignment.Start)) {
+                    StageSource(source, playing, Modifier.weight(1f, fill = false))
+                    if (stage > .5f && shuffle) Status(MetrolistIcons.Filled.Shuffle, stringResource(Res.string.shuffle))
+                    if (stage > .5f && repeat == 1) Status(MetrolistIcons.Filled.RepeatOne, stringResource(Res.string.repeat_mode_one))
+                    else if (stage > .5f && repeat == 2) Status(MetrolistIcons.Filled.Repeat, stringResource(Res.string.repeat_mode_all))
+                }
+                StageNext(incoming.takeIf { controls == null || showLyrics || idle }, Modifier.fillMaxWidth(.44f), route)
             }
-            BoxWithConstraints(Modifier.padding(top = 92.dp).fillMaxSize()) {
+            if (controls != null && (!idle || stage < 1f)) {
+                Box(Modifier.align(Alignment.BottomCenter).graphicsLayer {
+                    translationY = size.height * stage * 1.6f
+                    alpha = 1f - stage
+                }) { controls() }
+            }
+            BoxWithConstraints(Modifier.padding(top = 92.dp, bottom = footer).fillMaxSize()) {
                 val side = minOf(maxHeight * .79f, maxWidth * .413f)
                 val small = minOf(maxHeight * .57f, maxWidth * .31f)
                 val size = side + (small-side)*movement
@@ -110,7 +135,8 @@ fun ListeningStage(
                 val left = side + 76.dp
                 val rest = maxWidth-left
                 val boxLeft = 20.dp + ((column-small)/2 - 20.dp)*movement
-                val boxTop = (maxHeight-side)/2 * (1f-movement) + 6.dp*movement
+                val timelineClearance = if (controls == null) 0.dp else 26.dp * stage
+                val boxTop = ((maxHeight-side)/2 - timelineClearance) * (1f-movement) + 6.dp*movement
                 val shape = RoundedCornerShape((28 + 12*movement).dp)
                 Box(
                     Modifier.offset(x = boxLeft, y = boxTop).size(size).shadow(if (com.metrolist.shared.settings.Settings.shared.tvMemoryProfile) 0.dp else 20.dp, shape)
@@ -151,9 +177,9 @@ fun ListeningStage(
                 val infoY = maxHeight*.135f * (1f-movement) + (small + 24.dp)*movement
                 Column(
                     Modifier.offset(x = infoX, y = infoY).width(infoWidth),
-                    horizontalAlignment = if (showLyrics) Alignment.CenterHorizontally else Alignment.Start,
+                    horizontalAlignment = if (movement >= .5f) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
-                    if (!showLyrics) {
+                    if (movement < .5f) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Pulse(playing, palette.primary)
                             Text(
@@ -168,27 +194,39 @@ fun ListeningStage(
                         contentKey = { it.first to it.second },
                         label = "stage credits",
                     ) { (name, byline, liked) ->
-                        Column(horizontalAlignment = if (showLyrics) Alignment.CenterHorizontally else Alignment.Start) {
+                        Column(horizontalAlignment = if (movement >= .5f) Alignment.CenterHorizontally else Alignment.Start) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(
                                     name, modifier = Modifier.weight(1f, fill = false),
-                                    style = if (showLyrics) type.headlineSmall else type.displayMedium,
+                                    style = if (movement >= .5f) type.headlineSmall else type.displayMedium,
                                     fontWeight = FontWeight.Bold, color = textColor,
-                                    maxLines = if (showLyrics) 1 else 2, overflow = TextOverflow.Ellipsis,
+                                    maxLines = if (movement >= .5f) 1 else 2, overflow = TextOverflow.Ellipsis,
                                 )
                                 if (liked) {
-                                    Icon(MetrolistIcons.Filled.Favorite, null, Modifier.size(if (showLyrics) 24.dp else 36.dp), tint = palette.primary)
+                                    Icon(MetrolistIcons.Filled.Favorite, null, Modifier.size(if (movement >= .5f) 24.dp else 36.dp), tint = palette.primary)
                                 }
                             }
-                            Spacer(Modifier.height(if (showLyrics) 4.dp else 10.dp))
-                            Text(byline, style = if (showLyrics) type.titleMedium else type.headlineSmall,
+                            Spacer(Modifier.height(if (movement >= .5f) 4.dp else 10.dp))
+                            Text(byline, style = if (movement >= .5f) type.titleMedium else type.headlineSmall,
                                 color = textColor.copy(alpha = .78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Spacer(Modifier.height(if (showLyrics) 16.dp else 28.dp))
-                progress()
+                    Spacer(Modifier.height(if (movement >= .5f) 16.dp else 28.dp))
+                    if (controls == null) progress()
+                    if (controls != null && !showLyrics && !idle && incoming != null) {
+                        StageNext(incoming, Modifier.fillMaxWidth(), null)
+                    }
+                }
             }
-        }
+            if (controls != null) {
+                // Keep the focused seek target mounted while its width and position change.
+                val dockWidth = maxWidth * (.413f - .063f * movement)
+                Box(Modifier.align(Alignment.BottomStart)
+                    .width(maxWidth + (dockWidth - maxWidth) * stage)
+                    .offset(y = (-68).dp * (1f - stage))) {
+                    progress()
+                }
+            }
     }
     }
     }

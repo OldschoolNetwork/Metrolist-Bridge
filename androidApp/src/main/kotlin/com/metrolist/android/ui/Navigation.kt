@@ -199,7 +199,7 @@ fun MetrolistNavigationScaffold(
 
     if (isTv) {
         TvNavigationScaffold(
-            modifier = modifier.background(containerColor),
+            modifier = modifier,
             visible = navigationVisible,
             items = items,
             selectedScreen = selectedScreen,

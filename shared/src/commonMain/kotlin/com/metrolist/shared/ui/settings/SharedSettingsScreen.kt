@@ -254,7 +254,11 @@ internal fun SharedSettingsRegistryScreen(
                         registry = registry,
                         selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
                         bottomContentPadding = host.bottomContentPadding,
-                        preview = { if (it !in host.externalPages && registry[it]?.custom == false) openPage(it) },
+                        preview = { page ->
+                            // A TV focus move is a preview, never an intent to launch another app.
+                            highlightedItemId = null
+                            pageStack = listOf(page.name)
+                        },
                     onPageSelected = { openPage(it) },
                         onSearchResultSelected = { pageId, itemId ->
                             openPage(pageId, highlightedId = itemId)
@@ -683,7 +687,16 @@ private fun SettingsDetailPane(
     onNavigate: (SettingsPageId) -> Unit,
     onSettingValueChanged: () -> Unit,
 ) {
-    if (page.custom) {
+    if (LocalIsTv.current && page.id in host.externalPages) {
+        Column(
+            Modifier.fillMaxSize().padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            page.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            androidx.compose.material3.Button(onClick = { host.onOpenPage(page.id) }) { Text(page.title) }
+        }
+    } else if (page.custom) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
                 LocalSettingsPageBottomPadding provides host.bottomContentPadding,
@@ -703,6 +716,40 @@ private fun SettingsDetailPane(
             contentPadding = PaddingValues(top = 28.dp, bottom = 28.dp + host.bottomContentPadding),
             onRefresh = host.pageRefresh(page.id),
         )
+    }
+}
+
+/** Direct entry from the TV account button. Never build the integrations or settings home here. */
+@Composable
+fun TvDevicesScreen(host: DeviceConnectSettingsHost, onBack: () -> Unit) {
+    val builder = SettingsUiRegistryBuilder()
+    builder.deviceConnectPage(host)
+    val page = builder.build().pages.single()
+    val first = remember { FocusRequester() }
+    val list = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        first.requestFocus()
+    }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 820.dp).fillMaxSize().padding(horizontal = 32.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.focusProperties { down = first }) {
+                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                }
+                Text(page.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+            Box(Modifier.weight(1f).focusRequester(first).focusGroup()) {
+                SettingsPageList(
+                    page = page, listState = list, contentPadding = PaddingValues(bottom = 36.dp),
+                    lyricsPreview = {}, highlightedItemId = null, onNavigate = {}, onSettingValueChanged = {},
+                )
+            }
+        }
     }
 }
 

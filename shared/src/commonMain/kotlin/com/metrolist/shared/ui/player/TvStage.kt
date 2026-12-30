@@ -2,7 +2,9 @@ package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.material3.SliderDefaults
+import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -53,12 +55,12 @@ fun Modifier.stageWash(seed: Color): Modifier {
 }
 
 @Composable
-internal fun TvTimeline(vm: PlayerViewModel, song: String?, duration: Long, live: Boolean) {
+internal fun TvTimeline(vm: PlayerViewModel, song: String?, duration: Long, live: Boolean, idle: Boolean) {
     val clock = vm.currentPosition.collectWhilePlayerActive(LocalPlayerPositionActive.current)
     var focused by remember { mutableStateOf(false) }
     var preview by remember(song) { mutableStateOf<Long?>(null) }
     val second by remember(clock, song) { derivedStateOf { (preview ?: clock.value).coerceAtLeast(0L) / 1000L } }
-    val enabled = !live && duration > 0
+    val enabled = !live && duration > 0 && !idle
     val ink = if (focused) Color.White else Color.White.copy(alpha = .87f)
     Column(Modifier.fillMaxWidth().onFocusChanged {
         focused = it.isFocused
@@ -79,20 +81,33 @@ internal fun TvTimeline(vm: PlayerViewModel, song: String?, duration: Long, live
         }
         true
     }.focusable(enabled)) {
-        Canvas(Modifier.fillMaxWidth().height(20.dp).padding(horizontal = 5.dp)) {
-            val p = if (enabled) ((preview ?: clock.value).toFloat() / duration).coerceIn(0f, 1f) else 1f
-            val start = Offset(0f, center.y)
-            val end = Offset(size.width, center.y)
-            val tip = Offset(size.width * p, center.y)
-            if (focused) {
-                drawLine(Color.White.copy(.075f), start, end, 16.dp.toPx(), StrokeCap.Round)
-                drawLine(Color.White.copy(.14f), start, end, 10.dp.toPx(), StrokeCap.Round)
-            }
-            val width = (if (focused) 5.dp else 3.dp).toPx()
-            drawLine(Color.White.copy(if (focused) .43f else .22f), start, end, width, StrokeCap.Round)
-            drawLine(ink, start, tip, width, StrokeCap.Round)
-            drawCircle(ink, (if (focused) 6.dp else 3.5.dp).toPx(), tip)
+        val accent = if (focused) Color.White else MaterialTheme.colorScheme.primary
+        val fraction = {
+            if (live || duration <= 0) 1f
+            else ((preview ?: clock.value).toFloat() / duration).coerceIn(0f, 1f)
         }
+        // The parent owns the D-pad gesture. A disabled slider cannot also consume the release.
+        PlaybackProgressSlider(
+            modifier = Modifier.height(30.dp).drawBehind {
+                if (focused) {
+                    drawLine(Color.White.copy(.08f), Offset(0f, center.y), Offset(size.width, center.y),
+                        18.dp.toPx(), StrokeCap.Round)
+                }
+            },
+            value = remember(song, live) { fraction() },
+            valueProvider = fraction,
+            onValueChange = {},
+            onValueChangeFinished = {},
+            enabled = false,
+            isPlaying = false,
+            showThumb = !live,
+            style = SliderStyle.DEFAULT,
+            colors = SliderDefaults.colors(
+                disabledActiveTrackColor = accent,
+                disabledInactiveTrackColor = Color.White.copy(if (focused) .42f else .24f),
+                disabledThumbColor = accent,
+            ),
+        )
         Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
             val style = MaterialTheme.typography.labelLarge
             Text(formatDuration(second * 1000L), Modifier.align(Alignment.CenterStart), color = ink, style = style)

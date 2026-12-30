@@ -1112,9 +1112,10 @@ public class Route extends ContentProvider {
         boolean auto = prefs.getBoolean("auto_connect", true);
         int savedMode = prefs.getInt("route_mode", -1);
         int prefMode = prefs.getInt("preferred_mode", MODE_TOR);
+        // Direct is an explicit choice (e.g. an external VPN). Only migrate a missing mode.
         if (!auto) {
             routeMode = MODE_DIRECT;
-        } else if (savedMode == MODE_PROXY || savedMode == MODE_TOR) {
+        } else if (savedMode == MODE_DIRECT || savedMode == MODE_PROXY || savedMode == MODE_TOR) {
             routeMode = savedMode;
         } else {
             routeMode = prefMode == MODE_PROXY ? MODE_PROXY : MODE_TOR;

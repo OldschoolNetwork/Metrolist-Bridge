@@ -40,6 +40,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSettingsHost) {
     val settings = Settings.shared
+    val isTv = com.metrolist.shared.ui.LocalIsTv.current
     val audioQualityChoices =
         listOf(
             SettingsChoice("LOW", stringResource(Res.string.audio_quality_low)),
@@ -467,6 +468,14 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         if (host.platform != SettingsPlatform.DESKTOP) {
             group("device", stringResource(Res.string.appearance_misc)) {
                 if (host.platform == SettingsPlatform.ANDROID) {
+                    if (!isTv) {
+                        switch(
+                            id = "playAlongsideApps",
+                            title = stringResource(Res.string.play_alongside_apps),
+                            description = stringResource(Res.string.play_alongside_apps_summary),
+                            checked = settings.playAlongsideApps,
+                        ) { settings.playAlongsideApps = it }
+                    }
                     switch(
                         "stopOnTaskClear",
                         stringResource(Res.string.stop_music_on_task_clear),

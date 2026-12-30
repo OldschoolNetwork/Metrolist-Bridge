@@ -18,6 +18,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -46,6 +51,8 @@ internal fun TvFloatingDock(
     contentFocus: FocusRequester,
     playerFocus: FocusRequester,
     expand: (() -> Unit)?,
+    hasTabs: Boolean = false,
+    backdrop: GraphicsLayer? = null,
     tabs: @Composable RowScope.() -> Unit = {},
 ) {
     val connection = com.metrolist.android.playback.LocalPlayerConnection.current
@@ -69,36 +76,52 @@ internal fun TvFloatingDock(
     ) {
         Surface(
             modifier = Modifier.animateContentSize(),
-            shape = pill, color = colors.surfaceContainerHigh.copy(alpha = .95f), shadowElevation = 4.dp,
+            shape = pill, color = Color.Transparent, shadowElevation = 7.dp,
         ) {
-            Row(
-                Modifier.height(60.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (expand != null && track != null) {
-                    var focused by remember { mutableStateOf(false) }
-                    Row(
-                        Modifier.focusRequester(playerFocus).focusProperties { down = contentFocus }
-                            .onFocusChanged { focused = it.isFocused }.clip(pill)
-                        .background(if (focused) androidx.compose.ui.graphics.Color(0xffececf0) else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable(interactionSource = null, indication = null) { settings.bridgeTvHintSeen = true; expand() }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TvDisc(track.thumbnail, playing)
-                        Text(track.title, Modifier.padding(start = 10.dp).widthIn(max = 146.dp),
-                            style = MaterialTheme.typography.titleSmall, color = if (focused) androidx.compose.ui.graphics.Color.Black else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    IconButton(
-                        onClick = { connection?.togglePlayPause() },
-                        modifier = Modifier.focusProperties { down = contentFocus }.tvFocusHighlight(pill),
-                    ) {
-                        Icon(if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                            stringResource(if (playing) Res.string.pause else Res.string.play), tint = colors.primary)
-                    }
-                    VerticalDivider(Modifier.height(26.dp))
+            Box(Modifier.clip(pill)) {
+                // Sample only the 60dp behind the dock. Keep icons, text and the cover sharp.
+                if (backdrop != null) {
+                    Box(Modifier.matchParentSize().blur(12.dp).drawBehind {
+                        translate(left = (size.width - backdrop.size.width) / 2f, top = -8.dp.toPx()) {
+                            drawLayer(backdrop)
+                        }
+                    })
                 }
-                tabs()
+                Box(Modifier.matchParentSize().background(
+                    colors.surfaceContainerHigh.copy(alpha = if (backdrop != null) .76f else .94f)
+                ))
+                Row(
+                    Modifier.height(60.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (expand != null && track != null) {
+                        var focused by remember { mutableStateOf(false) }
+                        Row(
+                            Modifier.focusRequester(playerFocus).focusProperties { down = contentFocus }
+                                .onFocusChanged { focused = it.isFocused }.clip(pill)
+                            .background(if (focused) androidx.compose.ui.graphics.Color(0xffececf0) else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable(interactionSource = null, indication = null) { settings.bridgeTvHintSeen = true; expand() }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TvDisc(track.thumbnail, playing)
+                            Text(track.title, Modifier.padding(start = 10.dp).widthIn(max = 146.dp),
+                                style = MaterialTheme.typography.titleSmall, color = if (focused) androidx.compose.ui.graphics.Color.Black else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        var playFocused by remember { mutableStateOf(false) }
+                    IconButton(
+                            onClick = { connection?.togglePlayPause() },
+                            modifier = Modifier.focusProperties { down = contentFocus }
+                            .onFocusChanged { playFocused = it.isFocused }
+                            .background(if (playFocused) Color(0xffe6e6eb) else Color.Transparent, pill),
+                        ) {
+                            Icon(if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                stringResource(if (playing) Res.string.pause else Res.string.play), tint = if (playFocused) Color.Black else colors.onSurface)
+                        }
+                        if (hasTabs) VerticalDivider(Modifier.padding(horizontal = 10.dp).height(26.dp))
+                    }
+                    tabs()
+                }
             }
         }
         if (hint) {
