@@ -30,6 +30,14 @@ Bridge has its own Android package and update channel. On Windows, choose the in
 
 **Bridge** on Android supports proxy and VPN modes. You can configure automatic startup separately.
 
+### Pure Black and Ambient Glow
+
+In the Pure Black theme on Android phones, soft light from the cover artwork fades into black across the player and menus. The colors follow the current track. Open Appearance to choose a fixed color, including white, or switch the glow off.
+
+### Visual casting
+
+Send an Apple Music-style player to your TV with cover art, track details, synchronized lyrics and a progress bar. The background follows the artwork. With a separate Miracast display, the phone stays available as a remote. For Chromecast, enable video streaming in Google Cast.
+
 ### Three ways to play on TV
 
 ![Casting options](docs/bridge/cast.svg)
