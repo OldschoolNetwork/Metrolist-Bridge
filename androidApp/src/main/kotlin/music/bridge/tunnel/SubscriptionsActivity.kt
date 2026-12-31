@@ -232,7 +232,7 @@ private fun SubscriptionsScreen(
                             ServerRow(
                                 server = server,
                                 selected = id == state.selected,
-                                canSelect = !active && !model.busy,
+                                canSelect = status != "starting" && !model.busy,
                                 canTest = !model.busy,
                                 latency = model.latency[server.key],
                                 testing = server.key in model.testing,

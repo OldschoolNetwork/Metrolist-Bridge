@@ -52,7 +52,10 @@ class TunnelService : VpnService() {
 
     private fun connect(next: TunnelEngine.Request) {
         worker.launch {
-            release()
+            if (TunnelEngine.request !== next) return@launch
+            // The native core owns a duplicate descriptor. Keep the VPN interface
+            // while swapping the core so other apps do not temporarily bypass it.
+            release(keepTunnel = next.vpn)
             if (TunnelEngine.request !== next) return@launch
             val success =
                 try {
@@ -60,7 +63,7 @@ class TunnelService : VpnService() {
                     val config = TunnelConfig.service(next.outbound, next.vpn, TunnelEngine.proxyPassword)
                     val controller = Libv2ray.newCoreController(Callbacks)
                     core = controller
-                    if (next.vpn) tun = establishTunnel()
+                    if (next.vpn && tun == null) tun = establishTunnel()
                     // This Xray version duplicates the TUN fd and only closes its duplicate.
                     controller.startLoop(config, tun?.fd ?: 0)
                     // Free the serial worker so stopLoop can cancel the native probe on disconnect.
@@ -106,9 +109,10 @@ class TunnelService : VpnService() {
         return checkNotNull(builder.establish())
     }
 
-    private fun release() {
+    private fun release(keepTunnel: Boolean = false) {
         runCatching { core?.stopLoop() }
         core = null
+        if (keepTunnel) return
         runCatching { tun?.close() }
         tun = null
     }

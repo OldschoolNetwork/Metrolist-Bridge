@@ -85,6 +85,11 @@ object TunnelEngine {
     }
 
     @Synchronized
+    internal fun switchServer(context: Context, expected: Request, outbound: String) {
+        if (request === expected) start(context, outbound, expected.vpn)
+    }
+
+    @Synchronized
     fun stop(context: Context) {
         val wasRunning = request != null
         request = null

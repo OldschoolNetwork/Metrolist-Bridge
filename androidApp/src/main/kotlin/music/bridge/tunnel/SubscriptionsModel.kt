@@ -12,6 +12,7 @@ import com.metrolist.shared.generated.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
@@ -194,6 +195,7 @@ internal class SubscriptionsModel(
     var adding by mutableStateOf(false)
     var importError by mutableStateOf<StringResource?>(null)
     var pendingVpn: String? = null
+    private val measurements = app.getSharedPreferences("bridge_server_latency", android.content.Context.MODE_PRIVATE)
     val latency = mutableStateMapOf<String, Long>()
     var testing by mutableStateOf(emptySet<String>())
         private set
@@ -205,7 +207,13 @@ internal class SubscriptionsModel(
     init {
         viewModelScope.launch {
             try {
-                state = withContext(Dispatchers.IO) { store.read() }
+                val (saved, cached) = withContext(Dispatchers.IO) { store.read() to measurements.all }
+                state = saved
+                saved.groups.forEach { group ->
+                    group.servers.forEach { server ->
+                        (cached[server.key] as? Long)?.let { latency[server.key] = it }
+                    }
+                }
                 loaded = true
             } catch (e: CancellationException) {
                 throw e
@@ -223,27 +231,35 @@ internal class SubscriptionsModel(
         if (busy) return
         saving = true
         importError = null
-        viewModelScope.launch {
-            try {
-                val current = state
-                // A local mode switch must finish saving even if the user immediately leaves.
-                // Downloads and server tests remain cancellable.
-                val io = if (persistOnExit) Dispatchers.IO + NonCancellable else Dispatchers.IO
-                state =
-                    withContext(io) {
-                        val next = change(current)
-                        ensureActive()
-                        store.write(next)
-                        next
-                    }
-                success()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val reason = (e as? SubscriptionError)?.reason ?: Res.string.bridge_subscription_storage
-                if (adding) importError = reason else message = reason
-            } finally {
-                saving = false
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val localChange = if (persistOnExit) NonCancellable else kotlin.coroutines.EmptyCoroutineContext
+            withContext(localChange) {
+                try {
+                    val current = state
+                    // A local mode switch must finish saving even if the user immediately leaves.
+                    // Downloads and server tests remain cancellable.
+                    state =
+                        withContext(Dispatchers.IO) {
+                            val next = change(current)
+                            ensureActive()
+                            store.write(next)
+                            if (next.groups != current.groups) {
+                                val keys = next.groups.flatMap { group -> group.servers.map { it.key } }.toSet()
+                                val editor = measurements.edit()
+                                measurements.all.keys.filterNot { it in keys }.forEach { editor.remove(it) }
+                                editor.apply()
+                            }
+                            next
+                        }
+                    success()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val reason = (e as? SubscriptionError)?.reason ?: Res.string.bridge_subscription_storage
+                    if (adding) importError = reason else message = reason
+                } finally {
+                    saving = false
+                }
             }
         }
     }
@@ -265,7 +281,21 @@ internal class SubscriptionsModel(
 
     fun remove(group: Subscription) = update { it.replace(it.groups - group) }
 
-    fun select(id: String) = update { it.copy(selected = id) }
+    fun select(id: String) {
+        if (busy || id == state.selected || TunnelEngine.status.value == "starting") return
+        val next = state.copy(selected = id)
+        val server = next.server ?: return
+        val active = TunnelEngine.request
+        update(
+            persistOnExit = true,
+            success = {
+                // A disconnect during the disk write must take priority over this selection.
+                if (active != null && active.outbound != server.outbound) {
+                    TunnelEngine.switchServer(app, active, server.outbound)
+                }
+            },
+        ) { next }
+    }
 
     fun mode(vpn: Boolean) {
         if (state.vpn != vpn && TunnelEngine.request == null) {
@@ -292,7 +322,7 @@ internal class SubscriptionsModel(
         val queue = servers.distinctBy { it.key }.iterator()
         completed = 0
         testing = servers.mapTo(mutableSetOf()) { it.key }
-        testing.forEach { latency.remove(it) }
+        val previous = testing.associateWith { latency.remove(it) }
         tests =
             viewModelScope.launch {
                 try {
@@ -312,14 +342,26 @@ internal class SubscriptionsModel(
                                             -1L
                                         }
                                     completed++
+                                    if (completed % 16 == 0) saveMeasurements()
                                 }
                             }
                         }
                     }
                 } finally {
+                    // Preserve prior results for probes cancelled before completion.
+                    previous.forEach { (key, value) ->
+                        if (key !in latency && value != null) latency[key] = value
+                    }
+                    saveMeasurements()
                     testing = emptySet()
                 }
             }
+    }
+
+    private fun saveMeasurements() {
+        val editor = measurements.edit()
+        testing.forEach { key -> latency[key]?.let { editor.putLong(key, it) } }
+        editor.apply()
     }
 
     fun cancelTests() {

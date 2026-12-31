@@ -22,6 +22,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.*
 import org.jetbrains.compose.resources.stringResource
+import okio.ByteString.Companion.encodeUtf8
 
 @Composable
 internal fun BridgeNotesButton() {
@@ -218,7 +219,21 @@ internal fun BridgeNetworkSettings(onBack: () -> Unit) {
 private fun Diagnostics(info: ConnectionInfo, enabled: Boolean) {
     val scope = rememberCoroutineScope()
     val failed = stringResource(Res.string.bridge_failed)
-    var speed by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val cache = remember(context) {
+        context.getSharedPreferences("bridge_speed", android.content.Context.MODE_PRIVATE)
+    }
+    val status by TunnelEngine.status.collectAsState()
+    val routeKey = remember(status, Route.routeMode, Route.proxyHost, Route.proxyPort) {
+        val route = TunnelEngine.request?.outbound ?: when (Route.routeMode) {
+            Route.MODE_PROXY -> "proxy/${Route.proxyHost}/${Route.proxyPort}"
+            else -> Route.routeMode.toString()
+        }
+        "$status/$route".encodeUtf8().sha256().hex()
+    }
+    var speed by remember(routeKey) { mutableStateOf(cache.getFloat(routeKey, 0f)) }
+    var measured by remember(routeKey) { mutableStateOf(cache.getLong("at/$routeKey", 0L)) }
+    var error by remember(routeKey) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -227,15 +242,35 @@ private fun Diagnostics(info: ConnectionInfo, enabled: Boolean) {
                 Text(stringResource(Res.string.bridge_last_error) + " · " + it,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(speed ?: stringResource(Res.string.bridge_test_info), style = MaterialTheme.typography.bodyMedium)
+            if (speed > 0f && measured > 0L) {
+                val date = java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT,
+                ).format(java.util.Date(measured))
+                Text("%.2f Mbps · %s".format(speed, date), style = MaterialTheme.typography.bodyMedium)
+            } else if (!error) {
+                Text(stringResource(Res.string.bridge_test_info), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (error) Text(failed, color = MaterialTheme.colorScheme.error)
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            FilledTonalButton(enabled = enabled && !busy, onClick = {
+            FilledTonalButton(enabled = enabled && !busy && status != "starting", onClick = {
                 busy = true
                 scope.launch {
                     try {
-                        speed = "%.2f Mbps".format(withContext(Dispatchers.IO) { BridgeUi.speedKbps() } / 1000)
+                        val session = TunnelEngine.request
+                        val result = withContext(Dispatchers.IO) { BridgeUi.speedKbps() / 1000.0 }.toFloat()
+                        if (TunnelEngine.request !== session) return@launch
+                        check(result.isFinite() && result > 0f)
+                        error = false
+                        speed = result
+                        measured = System.currentTimeMillis()
+                        val editor = cache.edit()
+                        val timestamps = cache.all.filterKeys { it.startsWith("at/") && it != "at/$routeKey" }
+                        timestamps.entries.sortedByDescending { it.value as? Long ?: 0L }.drop(31).forEach {
+                            editor.remove(it.key).remove(it.key.removePrefix("at/"))
+                        }
+                        editor.putFloat(routeKey, speed).putLong("at/$routeKey", measured).apply()
                     } catch (cancel: CancellationException) { throw cancel }
-                    catch (_: Exception) { speed = failed }
+                    catch (_: Exception) { error = true }
                     finally { busy = false }
                 }
             }) { Text(stringResource(Res.string.bridge_speed)) }
