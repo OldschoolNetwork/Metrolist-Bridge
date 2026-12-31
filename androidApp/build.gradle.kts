@@ -275,8 +275,8 @@ android {
         applicationId = "com.metrolist.music.bridge"
         minSdk = 24
         targetSdk = 37
-        versionCode = 175
-        versionName = "$appVersion-bridge.21"
+        versionCode = 176
+        versionName = "$appVersion-bridge.22"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

@@ -656,7 +656,7 @@ val generateBuildConfig =
                 .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
                 .orElse("")
                 .get()
-        inputs.property("appVersion", "$appVersion-bridge.21")
+        inputs.property("appVersion", "$appVersion-bridge.22")
         inputs.property("sourceRevision", sourceRevision)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 

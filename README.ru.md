@@ -11,7 +11,7 @@
 
 **[Android / TV · APK](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist.apk)** · **[TV · ARM 32-bit](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist-Bridge-TV-arm32.apk)** · **[Windows x64 · EXE](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest)** · [GitHub Releases](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases)
 
-**[Bridge 21](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.21)** · Установка с ПК на телефон или ТВ, обновлённый плеер и три варианта логотипа на Android.
+**[Bridge 22](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.22)** · На Android и ТВ можно менять сервер без ручного отключения. Bridge запоминает задержки серверов и последний замер скорости.
 
 У Bridge свой пакет Android и отдельный канал обновлений. Для Windows откройте релиз и выберите установщик с окончанием `.exe`. На телевизоре с 32-битным ARM используйте APK для ARM32.
 

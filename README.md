@@ -11,7 +11,7 @@ An independent [Metrolist](https://github.com/MetrolistGroup/Metrolist) fork. Ch
 
 **[Android / TV · APK](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist.apk)** · **[TV · ARM 32-bit](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist-Bridge-TV-arm32.apk)** · **[Windows x64 · EXE](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest)** · [GitHub Releases](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases)
 
-**[Bridge 21](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.21)** · Install from Windows on a phone or TV, customize the player and choose between three Android icon designs.
+**[Bridge 22](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.22)** · Switch servers without manually disconnecting on Android and TV. Bridge remembers server latency and the last successful speed test.
 
 Bridge has its own Android package and update channel. On Windows, choose the installer ending in `.exe` under release assets. Use the ARM32 APK for a TV with 32-bit ARM.
 

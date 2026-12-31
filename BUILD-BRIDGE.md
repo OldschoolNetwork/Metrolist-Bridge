@@ -1,6 +1,6 @@
-# Metrolist Bridge 14.1.0-bridge.21
+# Metrolist Bridge 14.1.0-bridge.22
 
-Основа [Metrolist 14.1.0](https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.1.0), снимок 411fe60, GPL-3.0. Сборка для Android, пакет com.metrolist.music.bridge, код версии 175. Примечания пользователя находятся в androidApp/src/main/assets/musicbridge/changes-ru.md.
+Основа [Metrolist 14.1.0](https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.1.0), снимок 411fe60, GPL-3.0. Сборка для Android, пакет com.metrolist.music.bridge, код версии 176. Примечания пользователя находятся в androidApp/src/main/assets/musicbridge/changes-ru.md.
 
 ## Сборка на Windows
 

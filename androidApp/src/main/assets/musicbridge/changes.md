@@ -1,3 +1,9 @@
+# Metrolist Bridge 14.1.0-bridge.22
+
+- Switch servers without manually disconnecting in VPN or proxy mode.
+- Remember latency per server and the last successful speed test with its date and time.
+- This version includes the Android fixes from Bridge 21 Revision 2 with a higher version code for updates.
+
 # Metrolist Bridge 14.1.0-bridge.21
 
 - Install Metrolist from Windows on an Android phone or TV using ADB in Devices.
