@@ -521,6 +521,7 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
                 },
                 enabled = canSeek,
             )
+            DesktopMixingLabel(colorScheme.onSurface)
             Text(
                 text = formatDuration(playerDuration),
                 style = MaterialTheme.typography.labelMedium,

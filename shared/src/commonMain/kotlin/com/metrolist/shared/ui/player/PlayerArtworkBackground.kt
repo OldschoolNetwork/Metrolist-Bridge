@@ -196,6 +196,7 @@ internal fun LyricsPlayerBackground(
             )
         }
 
+        PlayerBackgroundStyle.AMBIENT -> Unit
         PlayerBackgroundStyle.SOLID -> {
             Box(
                 modifier =
@@ -370,6 +371,7 @@ internal fun FullscreenThumbnailBackground(
                     )
                 }
 
+                PlayerBackgroundStyle.AMBIENT,
                 PlayerBackgroundStyle.SOLID,
                 PlayerBackgroundStyle.BLURRED_ARTWORK,
                 -> {}

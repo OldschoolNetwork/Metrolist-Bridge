@@ -11,7 +11,7 @@ An independent [Metrolist](https://github.com/MetrolistGroup/Metrolist) fork. Ch
 
 **[Android / TV · APK](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist.apk)** · **[TV · ARM 32-bit](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist-Bridge-TV-arm32.apk)** · **[Windows x64 · EXE](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest)** · [GitHub Releases](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases)
 
-**[Android and TV preview](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/bridge-20-chain-preview)** · New logo, TV player and remote navigation. Install the APK manually over Bridge 20. The version code is unchanged.
+**[Bridge 21](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.21)** · Install from Windows on a phone or TV, customize the player and choose between three Android icon designs.
 
 Bridge has its own Android package and update channel. On Windows, choose the installer ending in `.exe` under release assets. Use the ARM32 APK for a TV with 32-bit ARM.
 
@@ -24,11 +24,11 @@ Bridge has its own Android package and update channel. On Windows, choose the in
 | Playback controls | Touch | Remote | Mouse and keyboard |
 | Device linking | Scan QR | Display QR | Display QR |
 | Full screen with auto-hiding controls | External display | Yes | Yes |
-| Wireless TV installation | Send APK | Receive APK | — |
+| ADB installation | Install on TV | Receive APK | Install on phone or TV |
 
 **My Wave** combines familiar music and new recommendations in a continuous queue. **AutoMix** plans the transition between tracks and blends them together. If AutoMix is unavailable on a low-memory TV, use crossfade.
 
-**Bridge** on Android supports proxy and VPN modes. You can configure automatic startup separately.
+**Bridge** on Android supports proxy and VPN modes. You can configure automatic startup separately. On Windows, you can save proxy test results, use a Windows VPN profile or connect through a running local Tor client.
 
 ### Pure Black and Ambient Glow
 
@@ -55,6 +55,14 @@ Send an Apple Music-style player to your TV with cover art, track details, synch
 3. Confirm the link. To copy a profile, select transfer and approve it on the receiving device. You can skip the copy and just use playback controls.
 
 Keep QR codes and backups private. To install from your phone, open **Android TV · Google TV** in Devices. Turn off wireless debugging after installation.
+
+### Install from Windows on a phone or TV
+
+1. Extract [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). In Bridge open **Devices** and expand the Android installation card. Select the extracted `adb.exe` if Bridge cannot find it.
+2. **USB** — enable USB debugging, connect a data cable, approve the computer on the device and refresh the list.
+   **Wi-Fi** — connect both devices to the same network. Enter the IP and connection port from Wireless debugging. For older TVs using port 5555 the IP alone is enough. If pairing is required, open the six-digit code dialog on Android and enter its separate pairing port and code in Bridge.
+3. Check the target device and select Install. Bridge downloads the APK from the latest stable release and checks its SHA-256 digest and signature. A signature conflict stops the update and leaves your installation intact.
+4. Turn off debugging once you are done.
 
 ## Bridge in use
 

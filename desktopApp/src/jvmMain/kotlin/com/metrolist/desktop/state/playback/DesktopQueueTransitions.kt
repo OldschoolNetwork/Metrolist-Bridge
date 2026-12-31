@@ -31,8 +31,10 @@ internal class DesktopQueueTransitions(
     private val allowed: () -> Boolean = { true },
 ) {
     private var crossfadeJob: Job? = null
-    var isCrossfading = false
-        private set
+    private val overlap = androidx.compose.runtime.mutableStateOf(false)
+    var isCrossfading: Boolean
+        get() = overlap.value
+        private set(value) { overlap.value = value }
     private val pendingEofState = MutableStateFlow(false)
     private var pendingEof: Boolean
         get() = pendingEofState.value

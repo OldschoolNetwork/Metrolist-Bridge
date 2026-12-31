@@ -28,7 +28,11 @@ internal fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
     LaunchedEffect(Settings.shared.deviceConnectEnabled) {
         if (Settings.shared.deviceConnectEnabled) manager.refreshPairingState()
     }
+    val installer = androidx.compose.runtime.remember(scope) { AndroidInstallerState(scope) }
     return DeviceConnectSettingsHost(
+        tvInstaller = if (com.metrolist.shared.utils.OsUtil.isWindows) {
+            { AndroidInstallerCard(installer) }
+        } else null,
         advancedProfile = { com.metrolist.shared.deviceconnect.BridgeLinkButton() },
         onTransfer = manager.remote::transferTo,
         bridgeProfile = {

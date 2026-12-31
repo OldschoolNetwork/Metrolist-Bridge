@@ -21,6 +21,8 @@ import com.metrolist.shared.generated.resources.app_icon_leap_dark
 import com.metrolist.shared.generated.resources.app_icon_leap_light
 import com.metrolist.shared.generated.resources.app_icon_metromallow
 import com.metrolist.shared.generated.resources.app_icon_original
+import com.metrolist.shared.generated.resources.app_icon_bridge_chain
+import com.metrolist.shared.generated.resources.app_icon_bridge_link
 import com.metrolist.shared.generated.resources.app_icon_pride_aurora
 import com.metrolist.shared.generated.resources.app_icon_pride_spectrum
 import com.metrolist.shared.generated.resources.app_icon_static
@@ -47,6 +49,18 @@ enum class AppIcon(
         previewRes = R.drawable.ic_launcher_foreground,
         previewBackgroundRes = R.drawable.app_icon_original_background,
         enabledByDefault = true,
+    ),
+    BRIDGE_CHAIN(
+        aliasName = "MainActivityBridgeChain",
+        labelRes = Res.string.app_icon_bridge_chain,
+        previewRes = R.drawable.bridge_chain,
+        previewBackgroundRes = R.drawable.app_icon_bridge_chain_background,
+    ),
+    BRIDGE_LINK(
+        aliasName = "MainActivityBridgeLink",
+        labelRes = Res.string.app_icon_bridge_link,
+        previewRes = R.drawable.bridge_link,
+        previewBackgroundRes = R.drawable.app_icon_bridge_link_background,
     ),
     AURUM_DARK(
         aliasName = "MainActivityAurumDark",

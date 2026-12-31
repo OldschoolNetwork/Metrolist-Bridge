@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -642,7 +643,7 @@ private fun DesktopWindowScope.AppContent(
                         Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(windowCornerRadius))
-                            .background(colorScheme.background),
+                            .background(colorScheme.background).ambientGlow(),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -1035,7 +1036,15 @@ private fun runDesktopApp(args: Array<String>) {
     DesktopBackupRestoreManager
         .applyPendingRestore(Settings.shared)
     val settings = Settings.shared
-    if (OsUtil.isWindows) DesktopBridgeProxy.load(settings.desktopBridgeProxy)
+    if (OsUtil.isWindows) {
+        val connect = when (settings.desktopBridgeNextStart) {
+            "connect" -> true
+            "pause" -> false
+            else -> settings.desktopBridgeAutoConnect
+        }
+        settings.desktopBridgeNextStart = ""
+        DesktopBridgeProxy.load(settings.desktopBridgeProxy, connect)
+    }
     desktopRenderApiOverride(
         choice = settings.desktopRenderBackend,
         osName = OsUtil.name,

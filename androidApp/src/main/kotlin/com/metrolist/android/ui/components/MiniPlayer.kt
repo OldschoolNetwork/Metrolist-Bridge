@@ -46,6 +46,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -641,11 +642,12 @@ internal fun MiniPlayerCard(
         Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val useGradientMiniPlayer =
         Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
-    val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
+    val ambient = Settings.shared.miniPlayerBackgroundStyle == "AMBIENT"
+    val useSolidBlackMiniPlayer = ambient || Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
     val context = LocalContext.current
     var gradientColors by remember(artworkUrl) { mutableStateOf<List<Color>>(emptyList()) }
-    LaunchedEffect(artworkUrl, useGradientMiniPlayer, active) {
-        if (!useGradientMiniPlayer) {
+    LaunchedEffect(artworkUrl, useGradientMiniPlayer, ambient, active) {
+        if (artworkUrl == null || (!useGradientMiniPlayer && !ambient)) {
             gradientColors = emptyList()
         } else if (active) {
             gradientColors =
@@ -751,6 +753,11 @@ internal fun MiniPlayerCard(
             },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (ambient) {
+                Box(Modifier.matchParentSize().ambientGlow(
+                    com.metrolist.shared.ui.theme.ambientSeed(gradientColors.firstOrNull(), MaterialTheme.colorScheme.primary),
+                ))
+            }
             if (useBlurMiniPlayer) {
                 if (!supportsNativeBlur()) {
                     BlurredArtworkBackground(

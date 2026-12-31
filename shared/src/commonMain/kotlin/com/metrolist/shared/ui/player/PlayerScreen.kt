@@ -1063,7 +1063,7 @@ fun PlayerScreen(
     LaunchedEffect(currentSong?.appleMusicAnimatedCoverUrl) {
         canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
-    val playerBackground = if (isTv || com.metrolist.shared.ui.theme.LocalAmbientGlow.current != null) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle
+    val playerBackground = if (isTv) PlayerBackgroundStyle.SOLID else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
     val lyricsFullscreen = uiState.isLyricsVisible && uiState.isLyricsExpanded
@@ -1126,6 +1126,7 @@ fun PlayerScreen(
 
                     PlayerBackgroundStyle.GRADIENT,
                     PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                    PlayerBackgroundStyle.AMBIENT,
                     -> Color.White
 
                     PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
@@ -1177,6 +1178,7 @@ fun PlayerScreen(
 
     val backgroundColor =
         when (playerBackground) {
+            PlayerBackgroundStyle.AMBIENT -> Color.Black
             PlayerBackgroundStyle.BLURRED_ARTWORK,
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
@@ -1473,7 +1475,12 @@ fun PlayerScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .background(if (com.metrolist.shared.ui.theme.LocalAmbientGlow.current != null) Color.Black else backgroundColor).ambientGlow(),
+                                .background(backgroundColor)
+                                .ambientGlow(
+                                    if (playerBackground == PlayerBackgroundStyle.AMBIENT)
+                                        com.metrolist.shared.ui.theme.ambientSeed(uiState.dominantColor, MaterialTheme.colorScheme.primary)
+                                    else null,
+                                ),
                     )
 
                     if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {

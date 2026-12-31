@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit
 internal enum class DesktopProxyMode {
     SYSTEM,
     DIRECT,
+    VPN,
+    TOR,
     SOCKS5,
     HTTP,
     ;
@@ -36,15 +38,21 @@ internal data class DesktopProxyProfile(
             InetSocketAddress.createUnresolved(host, uri.port)
         }.getOrNull()
 
-    val valid: Boolean get() = !mode.custom || address != null
+    val valid: Boolean get() = when (mode) {
+        DesktopProxyMode.VPN -> endpoint.length in 1..256 && !endpoint.startsWith('/') &&
+            !endpoint.startsWith('-') && endpoint.none { it.isISOControl() || it in "\"|" }
+        DesktopProxyMode.TOR -> (endpoint.toIntOrNull() ?: 0) in 1..65535
+        else -> !mode.custom || address != null
+    }
 
     fun serialize(): String {
         require(valid)
-        return mode.name + "|" + if (address != null) endpoint else ""
+        return mode.name + "|" + if (mode.custom || mode == DesktopProxyMode.VPN || mode == DesktopProxyMode.TOR) endpoint else ""
     }
 
     fun proxy(): Proxy =
         when (mode) {
+            DesktopProxyMode.TOR -> Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", endpoint.toInt()))
             DesktopProxyMode.HTTP -> Proxy(Proxy.Type.HTTP, checkNotNull(address))
             DesktopProxyMode.SOCKS5 -> Proxy(Proxy.Type.SOCKS, checkNotNull(address))
             else -> Proxy.NO_PROXY
@@ -71,8 +79,34 @@ internal object DesktopBridgeProxy {
         ProxySelector.setDefault(Selector { WindowsXray.route ?: active })
     }
 
-    fun load(value: String) {
+    var paused = false
+        private set
+    var vpnFailed = false
+        private set
+
+    fun load(value: String, connect: Boolean) {
+        paused = !connect && value.isNotEmpty() && !value.startsWith("DIRECT|")
+        if (paused) {
+            active = DesktopProxyProfile(DesktopProxyMode.DIRECT, "")
+            return
+        }
         active = DesktopProxyProfile.parse(WindowsXray.load(value))
+        if (WindowsXray.selected == null && active.mode == DesktopProxyMode.VPN) {
+            // Use the saved RAS profile. Never pass credentials or invoke a shell.
+            val connected = runCatching {
+                val system = requireNotNull(System.getenv("SystemRoot"))
+                val process = ProcessBuilder(java.io.File(system, "System32/rasdial.exe").absolutePath, active.endpoint)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                if (!process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
+                !process.isAlive && process.exitValue() == 0
+            }.getOrDefault(false)
+            if (!connected) {
+                vpnFailed = true
+                active = DesktopProxyProfile(DesktopProxyMode.SOCKS5, "127.0.0.1:1")
+            }
+        }
     }
 
     private class Selector(

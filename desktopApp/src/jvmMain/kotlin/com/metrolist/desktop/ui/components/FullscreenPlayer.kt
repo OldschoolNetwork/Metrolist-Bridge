@@ -7,6 +7,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlinx.coroutines.launch
 import com.metrolist.shared.ui.player.ListeningStage
+import com.metrolist.shared.ui.theme.ambientGlow
 import com.metrolist.shared.ui.player.StageTrack
 import com.metrolist.shared.utils.formatDuration
 import androidx.compose.animation.AnimatedVisibility
@@ -245,6 +246,11 @@ fun FullscreenPlayerView(
             Modifier
                 .fillMaxSize()
                 .background(baseBackgroundColor)
+                .ambientGlow(
+                    if (playerBackgroundStyle == PlayerBackgroundStyle.AMBIENT)
+                        com.metrolist.shared.ui.theme.ambientSeed(seedColor, colorScheme.primary)
+                    else null,
+                )
                 .onPreviewKeyEvent {
                     val consume = stage
                     if (allowStage) activity.tryEmit(Unit)
@@ -329,7 +335,7 @@ fun FullscreenPlayerView(
                 )
             }
 
-            PlayerBackgroundStyle.SOLID -> {
+            PlayerBackgroundStyle.AMBIENT, PlayerBackgroundStyle.SOLID -> {
             }
         }
         if (!isSolid) {
@@ -481,6 +487,7 @@ private fun StageProgress() {
     )
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
         Text(formatDuration(elapsed), color = Color.White)
+        DesktopMixingLabel(Color.White)
         Text(formatDuration(total), color = Color.White)
     }
 }

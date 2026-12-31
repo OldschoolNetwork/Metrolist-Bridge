@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,6 +123,7 @@ internal fun DesktopLyricsContent(
             when (Settings.shared.playerBackgroundStyle) {
                 PlayerBackgroundStyle.BLURRED_ARTWORK,
                 PlayerBackgroundStyle.GRADIENT,
+                PlayerBackgroundStyle.AMBIENT,
                 PlayerBackgroundStyle.ANIMATED_GRADIENT,
                 -> Color.White
 
@@ -343,6 +345,13 @@ internal fun DesktopLyricsContent(
                         visible = backgroundActive,
                     )
                     drawerContent()
+                }
+
+                PlayerBackgroundStyle.AMBIENT -> {
+                    Box(
+                        Modifier.fillMaxSize().background(Color.Black)
+                            .ambientGlow(com.metrolist.shared.ui.theme.ambientSeed(activeSeedColor, colorScheme.primary)),
+                    ) { drawerContent() }
                 }
 
                 PlayerBackgroundStyle.SOLID -> {

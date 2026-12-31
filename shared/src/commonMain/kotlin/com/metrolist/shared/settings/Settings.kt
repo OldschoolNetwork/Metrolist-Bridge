@@ -872,6 +872,11 @@ class Settings(
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
     var desktopRenderBackend by preference(DesktopRenderBackendKey, "AUTO")
     var desktopBridgeProxy by preference(DesktopBridgeProxyKey, "")
+    var desktopBridgeAutoConnect by preference(true)
+    var desktopBridgeNextStart by preference("")
+    var desktopBridgeLatency by preference("")
+    var desktopBridgeEndpoints by preference("")
+    var desktopAdbExecutable by preference("")
 
     /** Disabling Devtools clears playback overrides because playback reads them even while Devtools are hidden. */
     fun setDevtoolsEnabled(enabled: Boolean) {
@@ -1600,6 +1605,10 @@ class Settings(
                     DevtoolsBenchmarkClientsKey,
                     DesktopRenderBackendKey,
                     DesktopBridgeProxyKey,
+            "desktopBridgeNextStart",
+            "desktopBridgeLatency",
+            "desktopBridgeEndpoints",
+            "desktopAdbExecutable",
                     "playbackClientHealthJson",
                     "appleMusicArtistCacheJson",
                     LastFmArtistCacheJsonKey,

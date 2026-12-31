@@ -1,6 +1,6 @@
-# Metrolist Bridge 14.1.0-bridge.20
+# Metrolist Bridge 14.1.0-bridge.21
 
-Основа [Metrolist 14.1.0](https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.1.0), снимок 411fe60, GPL-3.0. Сборка для Android, пакет com.metrolist.music.bridge, код версии 174. Примечания пользователя находятся в androidApp/src/main/assets/musicbridge/changes-ru.md.
+Основа [Metrolist 14.1.0](https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.1.0), снимок 411fe60, GPL-3.0. Сборка для Android, пакет com.metrolist.music.bridge, код версии 175. Примечания пользователя находятся в androidApp/src/main/assets/musicbridge/changes-ru.md.
 
 ## Сборка на Windows
 
@@ -27,3 +27,14 @@
 
 - [libadb-android](https://github.com/MuntashirAkon/libadb-android) 3.1.1 для установки с телефона и [Conscrypt](https://github.com/google/conscrypt) 2.5.3.
 - Лицензии и источники компонентов Xray перечислены в файлах NOTICE-Xray.txt в ресурсах каждого приложения.
+
+## Windows x64
+
+Установщик собирается из дистрибутива Compose. Для упаковки нужны Python 3.10+ и NSIS 3. Добавьте `makensis.exe` в PATH или задайте переменную MAKENSIS с полным путём к файлу.
+
+```powershell
+.\gradlew.bat :desktopApp:createDistributable :desktopApp:jvmTest --tests "*DesktopAdbTest"
+python scripts/package_bridge_windows.py
+```
+
+Установщик появится в `desktopApp/build/installers`. Для проверки подписей локальных APK задайте перед запуском тестов переменную BRIDGE_TEST_APKS с путём к каталогу с файлами `Metrolist.apk` и `Metrolist-Bridge-TV-arm32.apk`. При сборке собственного форка замените также отпечаток SIGNER в `DesktopAdb.kt` на SHA-256 своего сертификата подписи. Android SDK Platform-Tools устанавливаются отдельно.

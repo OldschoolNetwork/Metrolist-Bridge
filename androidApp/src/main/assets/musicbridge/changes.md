@@ -1,3 +1,11 @@
+# Metrolist Bridge 14.1.0-bridge.21
+
+- Install Metrolist from Windows on an Android phone or TV using ADB in Devices.
+- Select Ambient Glow separately for the player and mini-player.
+- Choose the original Metrolist note or one of two Bridge icons on Android.
+- Updated TV remote navigation, full-screen playback and the mixing indicator.
+- Added Bridge interface translations, including machine-translated strings.
+
 # Metrolist Bridge 14.1.0-bridge.20
 
 - Android TV and Windows can hide controls after inactivity. On TV, lock the controls to keep them visible and set the player toggle key in Settings.

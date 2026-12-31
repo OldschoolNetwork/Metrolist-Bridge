@@ -139,6 +139,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.updateAndGet
@@ -820,7 +821,8 @@ object PlayerState {
     var previousVolume by Settings.shared::previousVolume
     var crossfadeEnabled by Settings.shared::crossfadeEnabled
     var crossfadeDuration by Settings.shared::crossfadeDuration
-    val isCrossfading: Boolean get() = transitions.isCrossfading
+    private val remoteMixing = androidx.compose.runtime.mutableStateOf(false)
+    val isCrossfading: Boolean get() = transitions.isCrossfading || remoteMixing.value
     private val transitions by lazy {
         DesktopQueueTransitions(
             scope,
@@ -2288,6 +2290,23 @@ object PlayerState {
                 }
             }
             deviceConnect.attach(deviceConnectPlayback)
+            launch {
+                val manager = DesktopDeviceConnect.manager
+                deviceConnect.state.map { it.sessionId to it.targetId }.distinctUntilChanged()
+                    .collectLatest { (sessionId, target) ->
+                        remoteMixing.value = false
+                        if (sessionId == null || target == null || target == manager.state.value.localDeviceId) {
+                            return@collectLatest
+                        }
+                        manager.visuals.filter { it.sessionId == sessionId && it.mixing != null }.collectLatest { update ->
+                            remoteMixing.value = update.mixing == true
+                            if (remoteMixing.value) {
+                                delay(if (update.durationMs > 0) update.durationMs.toLong() + 1500L else 60000L)
+                                remoteMixing.value = false
+                            }
+                        }
+                    }
+            }
             deviceConnect.state.collectLatest {
                 if (deviceConnect.isActive) {
                     cancelCrossfadeForManualAction()

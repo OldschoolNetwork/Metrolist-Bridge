@@ -28,8 +28,8 @@ fun ambientSeed(art: Color?, fallback: Color): Color = when (Settings.shared.bri
 
 /** Only the top of the surface glows. The remaining pixels retain the OLED background. */
 @Composable
-fun Modifier.ambientGlow(): Modifier {
-    val target = LocalAmbientGlow.current ?: return this
+fun Modifier.ambientGlow(target: Color? = LocalAmbientGlow.current): Modifier {
+    if (target == null) return this
     val tint = animateColorAsState(target, tween(850), label = "Ambient glow")
     return drawWithCache {
         val color = tint.value

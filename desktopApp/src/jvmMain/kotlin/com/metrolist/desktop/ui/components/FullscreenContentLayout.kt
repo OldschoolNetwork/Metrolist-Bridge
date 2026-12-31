@@ -111,6 +111,7 @@ fun FullscreenContentLayout(
                 ) {
                     PlayerContentColumn(
                         currentTrack = currentTrack,
+                        horizontalFraction = 1f - lyricsFraction,
                         isPlaying = isPlaying,
                         availableHeight = availableHeight,
                         scale = scale,

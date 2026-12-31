@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.utils.DesktopBridgeProxy
+import com.metrolist.desktop.utils.DesktopBridgeTests
 import com.metrolist.desktop.utils.DesktopProxyMode
 import com.metrolist.desktop.utils.DesktopProxyProfile
 import com.metrolist.shared.generated.resources.Res
@@ -55,17 +56,52 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
-    val active = DesktopBridgeProxy.active
+    val settings = Settings.shared
+    val saved = settings.desktopBridgeProxy
+    val subscription = saved.startsWith("XRAY|")
+    val active = remember(saved) {
+        DesktopProxyProfile.parse(if (subscription) saved.removePrefix("XRAY|").substringAfter('|', "") else saved)
+    }
     var mode by remember { mutableStateOf(active.mode) }
-    var endpoint by remember { mutableStateOf(active.endpoint) }
+    var selectingProfile by remember { mutableStateOf(!subscription) }
+    val fields = remember {
+        settings.desktopBridgeEndpoints.lineSequence().filter { it.isNotBlank() }
+            .map(DesktopProxyProfile::parse).associateBy { it.mode }.toMutableMap().apply { put(active.mode, active) }
+    }
+    var endpoint by remember(mode) {
+        mutableStateOf(fields[mode]?.endpoint ?: if (mode == DesktopProxyMode.TOR) "9050" else "")
+    }
     val draft = remember(mode, endpoint) { DesktopProxyProfile(mode, endpoint.trim()) }
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
-    var result by remember(draft) { mutableStateOf<Long?>(null) }
+    var result by remember(draft) {
+        mutableStateOf(if (draft.valid) DesktopBridgeTests[draft.serialize()] else null)
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(Res.string.bridge_autostart), Modifier.weight(1f))
+            androidx.compose.material3.Switch(
+                checked = settings.desktopBridgeAutoConnect,
+                onCheckedChange = { settings.desktopBridgeAutoConnect = it },
+            )
+        }
+        val paused = DesktopBridgeProxy.paused
+        if (paused) Text(stringResource(Res.string.bridge_manual_route), Modifier.padding(horizontal = 16.dp))
+        if (DesktopBridgeProxy.vpnFailed) Text(stringResource(Res.string.bridge_failed), color = colorScheme.error)
+        if (subscription || active.mode !in listOf(DesktopProxyMode.SYSTEM, DesktopProxyMode.DIRECT)) {
+            OutlinedButton(onClick = {
+                settings.desktopBridgeNextStart = if (paused || DesktopBridgeProxy.vpnFailed) "connect" else "pause"
+                UiState.restartRequested = true
+            }) {
+                Text(stringResource(if (paused || DesktopBridgeProxy.vpnFailed) Res.string.bridge_desktop_connect
+                    else Res.string.bridge_desktop_disconnect))
+            }
+        }
         SubscriptionControls(active)
         Material3SettingsGroup(
             title = stringResource(Res.string.bridge_proxy),
@@ -78,13 +114,15 @@ internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
                                 when (option) {
                                     DesktopProxyMode.DIRECT -> stringResource(Res.string.bridge_direct)
                                     DesktopProxyMode.SYSTEM -> stringResource(Res.string.app_language_system)
+                                    DesktopProxyMode.VPN -> stringResource(Res.string.bridge_vpn)
+                                    DesktopProxyMode.TOR -> "Tor"
                                     else -> option.name
                                 },
                             )
                         },
-                        trailingContent = { RadioButton(selected = option == mode && (WindowsXray.selected == null || draft != active), onClick = null, enabled = !testing) },
+                        trailingContent = { RadioButton(selected = option == mode && selectingProfile, onClick = null, enabled = !testing) },
                         enabled = !testing,
-                        onClick = { mode = option },
+                        onClick = { selectingProfile = true; mode = option },
                     )
                 },
         )
@@ -92,12 +130,16 @@ internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (mode.custom) {
+            if (mode.custom || mode == DesktopProxyMode.VPN || mode == DesktopProxyMode.TOR) {
                 OutlinedTextField(
                     value = endpoint,
-                    onValueChange = { endpoint = it },
-                    label = { Text(stringResource(Res.string.bridge_endpoint)) },
-                    placeholder = { Text("127.0.0.1:10808") },
+                    onValueChange = { endpoint = it; selectingProfile = true },
+                    label = { Text(stringResource(if (mode == DesktopProxyMode.VPN) Res.string.bridge_windows_vpn else Res.string.bridge_endpoint)) },
+                    placeholder = { Text(when (mode) {
+                        DesktopProxyMode.TOR -> "9050"
+                        DesktopProxyMode.VPN -> "VPN"
+                        else -> "127.0.0.1:10808"
+                    }) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     enabled = !testing,
@@ -105,18 +147,24 @@ internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
                 )
             }
             Text(
-                stringResource(Res.string.bridge_vpn_hint),
+                stringResource(when (mode) {
+                    DesktopProxyMode.VPN -> Res.string.bridge_windows_vpn_hint
+                    DesktopProxyMode.TOR -> Res.string.bridge_local_tor_hint
+                    else -> Res.string.bridge_vpn_hint
+                }),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colorScheme.onSurfaceVariant,
             )
             OutlinedButton(
-                enabled = draft.valid && !testing,
+                enabled = draft.valid && !testing && (mode != DesktopProxyMode.VPN || (DesktopBridgeProxy.active == draft && !paused)),
                 onClick = {
                     testing = true
                     result = null
                     scope.launch {
                         try {
-                            result = DesktopBridgeProxy.test(draft) ?: -1L
+                            val measured = DesktopBridgeProxy.test(draft) ?: -1L
+                            DesktopBridgeTests.record(draft.serialize(), measured)
+                            result = measured
                         } finally {
                             testing = false
                         }
@@ -126,6 +174,7 @@ internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
                 Text(stringResource(if (testing) Res.string.ai_test_connection_running else Res.string.ai_test_connection))
             }
             result?.let { latency ->
+                Text(stringResource(Res.string.bridge_last_test), style = MaterialTheme.typography.labelMedium)
                 if (latency < 0) {
                     Text(stringResource(Res.string.bridge_failed), color = colorScheme.error)
                 } else {
@@ -133,9 +182,12 @@ internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
                 }
             }
             Button(
-                enabled = draft.valid && (draft != active || WindowsXray.selected != null) && !testing,
+                enabled = draft.valid && selectingProfile && (draft != active || subscription || paused) && !testing,
                 onClick = {
-                    Settings.shared.desktopBridgeProxy = draft.serialize()
+                    fields[mode] = draft
+                    settings.desktopBridgeEndpoints = fields.values.joinToString("\n") { it.serialize() }
+                    settings.desktopBridgeProxy = draft.serialize()
+                    settings.desktopBridgeNextStart = "connect"
                     // A restart also retires pooled HTTP/2 connections made using the previous route.
                     UiState.restartRequested = true
                 },
@@ -156,6 +208,8 @@ internal fun DesktopBridgeSettings(colorScheme: ColorScheme) {
 private fun SubscriptionControls(previous: DesktopProxyProfile) {
     val scope = rememberCoroutineScope()
     val connected by WindowsXray.connected.collectAsState()
+    val chosen = Settings.shared.desktopBridgeProxy.takeIf { it.startsWith("XRAY|") }
+        ?.removePrefix("XRAY|")?.substringBefore('|')
     var groups by remember { mutableStateOf(emptyList<WindowsSubscription>()) }
     var ready by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -167,7 +221,11 @@ private fun SubscriptionControls(previous: DesktopProxyProfile) {
     val latency = remember { androidx.compose.runtime.mutableStateMapOf<String, Long>() }
     LaunchedEffect(Unit) {
         runCatching { withContext(Dispatchers.IO) { WindowsSubscriptions.read() } }
-            .onSuccess { groups = it; ready = true }.onFailure { failed = true }
+            .onSuccess { loaded ->
+                groups = loaded
+                expanded = loaded.firstOrNull { group -> group.servers.any { it.key == chosen } }?.id.orEmpty()
+                ready = true
+            }.onFailure { failed = true }
     }
     fun runAction(block: suspend () -> Unit) {
         if (!ready || busy) return
@@ -206,9 +264,10 @@ private fun SubscriptionControls(previous: DesktopProxyProfile) {
             }) { Text(stringResource(Res.string.bridge_subscription_add)) }
             OutlinedButton(enabled = !busy && groups.isNotEmpty(), onClick = {
                 runAction {
-                    latency.clear()
                     groups.flatMap { it.servers }.distinctBy { it.key }.forEach {
-                        latency[it.key] = WindowsXray.test(it) ?: -1L
+                        val ms = WindowsXray.test(it) ?: -1L
+                        latency[it.key] = ms
+                        DesktopBridgeTests.record(it.key, ms)
                     }
                 }
             }) { Text(stringResource(Res.string.bridge_subscription_test_all)) }
@@ -217,7 +276,7 @@ private fun SubscriptionControls(previous: DesktopProxyProfile) {
         if (failed || (WindowsXray.selected != null && !connected))
             Text(stringResource(Res.string.bridge_failed), color = MaterialTheme.colorScheme.error)
         groups.forEach { group ->
-            val current = group.servers.any { it.key == WindowsXray.selected }
+            val current = group.servers.any { it.key == chosen }
             OutlinedButton(onClick = { expanded = if (expanded == group.id) "" else group.id; confirm = "" }) {
                 Text((if (current) "✓ " else "") + group.title + " · " + group.servers.size)
             }
@@ -226,7 +285,7 @@ private fun SubscriptionControls(previous: DesktopProxyProfile) {
                     if (group.source.isNotEmpty()) OutlinedButton(enabled = !busy, onClick = {
                         runAction {
                             val fresh = withContext(Dispatchers.IO) { WindowsSubscriptions.import(group.title, group.source) }
-                            require(!current || fresh.servers.any { it.key == WindowsXray.selected })
+                            require(!current || fresh.servers.any { it.key == chosen })
                             save(groups.map { if (it === group) fresh else it })
                         }
                     }) { Text(stringResource(Res.string.refresh)) }
@@ -238,14 +297,19 @@ private fun SubscriptionControls(previous: DesktopProxyProfile) {
                 group.servers.forEach { server ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val selected = WindowsXray.selected == server.key
-                        OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy && !selected, onClick = {
+                        OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy && (!selected || !connected), onClick = {
                             Settings.shared.desktopBridgeProxy = WindowsXray.preference(server, previous)
+                            Settings.shared.desktopBridgeNextStart = "connect"
                             UiState.restartRequested = true
                         }) { Text((if (selected) "✓ " else "") + server.title) }
                         OutlinedButton(enabled = !busy, onClick = {
-                            runAction { latency[server.key] = WindowsXray.test(server) ?: -1L }
+                            runAction {
+                                val ms = WindowsXray.test(server) ?: -1L
+                                latency[server.key] = ms
+                                DesktopBridgeTests.record(server.key, ms)
+                            }
                         }) {
-                            val ms = latency[server.key]
+                            val ms = latency[server.key] ?: DesktopBridgeTests[server.key]
                             Text(when {
                                 ms == null -> stringResource(Res.string.ai_test_connection)
                                 ms < 0 -> stringResource(Res.string.bridge_subscription_failed)

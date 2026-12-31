@@ -103,6 +103,7 @@ fun PlayerContentColumn(
     availableHeight: Dp,
     scale: Float,
     modifier: Modifier = Modifier,
+    horizontalFraction: Float = 0f,
     toggleWindowFullscreen: () -> Unit,
 ) {
     // verticalScroll measures unbounded, so stretch to the viewport to keep Arrangement.Center working.
@@ -116,6 +117,7 @@ fun PlayerContentColumn(
         verticalArrangement = Arrangement.Center,
     ) {
         PlayerCoreContent(
+            horizontalFraction = horizontalFraction,
             currentTrack = currentTrack,
             isPlaying = isPlaying,
             availableHeight = (availableHeight - 8.dp - 36.dp * scale).coerceAtLeast(0.dp),
@@ -127,6 +129,7 @@ fun PlayerContentColumn(
 
 @Composable
 fun PlayerCoreContent(
+    horizontalFraction: Float = 0f,
     currentTrack: SongItem?,
     isPlaying: Boolean,
     availableHeight: Dp,
@@ -399,28 +402,37 @@ fun PlayerCoreContent(
                 .padding(horizontal = 24.dp)
                 .cursorContextMenu(playerMenu),
     ) { measurables, constraints ->
-        val controls = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
-        val targetArtworkSize =
-            fullscreenArtworkSize(
-                constraints.maxWidth,
-                availableHeight.roundToPx(),
-                controls.height,
-                artworkRatio,
-                (556.dp * scale).roundToPx(),
+        // Both children stay mounted during the lyrics transition, including the seek gesture.
+        val width = constraints.maxWidth
+        val height = availableHeight.roundToPx().coerceAtLeast(1)
+        val sideSpace = (width * .46f * horizontalFraction).toInt()
+        val controls = measurables[1].measure(
+            Constraints(maxWidth = width - sideSpace, maxHeight = Constraints.Infinity),
+        )
+        val stacked = fullscreenArtworkSize(
+            width, height, controls.height, artworkRatio, (556.dp * scale).roundToPx(),
+        )
+        targetArtworkHeight = stacked.height.takeIf { it > 0 }?.toDp()
+        val compact = fullscreenArtworkSize(
+            width, height, controls.height, artworkRatio,
+            animatedArtworkHeight?.value?.roundToPx() ?: stacked.height,
+        )
+        val sideWidth = minOf(width * .4f, height * .92f * artworkRatio)
+        fun blend(a: Int, b: Float) = (a + (b - a) * horizontalFraction).toInt().coerceAtLeast(0)
+        val artwork = measurables[0].measure(
+            Constraints.fixed(blend(compact.width, sideWidth), blend(compact.height, sideWidth / artworkRatio)),
+        )
+        val sideHeight = maxOf(artwork.height, controls.height)
+        val totalHeight = blend(artwork.height + controls.height, sideHeight.toFloat())
+        layout(width, totalHeight) {
+            artwork.placeRelative(
+                blend((width - artwork.width) / 2, (width * .46f - sideWidth) / 2),
+                blend(0, (sideHeight - artwork.height) / 2f),
             )
-        targetArtworkHeight = targetArtworkSize.height.takeIf { it > 0 }?.toDp()
-        val artworkSize =
-            fullscreenArtworkSize(
-                constraints.maxWidth,
-                availableHeight.roundToPx(),
-                controls.height,
-                artworkRatio,
-                animatedArtworkHeight?.value?.roundToPx() ?: targetArtworkSize.height,
+            controls.placeRelative(
+                (width - controls.width + sideSpace) / 2,
+                blend(artwork.height, (sideHeight - controls.height) / 2f),
             )
-        val artwork = measurables[0].measure(Constraints.fixed(artworkSize.width, artworkSize.height))
-        layout(constraints.maxWidth, artwork.height + controls.height) {
-            artwork.placeRelative((constraints.maxWidth - artwork.width) / 2, 0)
-            controls.placeRelative((constraints.maxWidth - controls.width) / 2, artwork.height)
         }
     }
     PopupVisibility(visible = showCastDialog) {
@@ -579,7 +591,8 @@ fun PlayerProgressSection() {
                     style = MaterialTheme.typography.bodySmall,
                     color = textSecondaryColor,
                 )
-                Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
+                DesktopMixingLabel(textSecondaryColor)
+            Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
             }
         }
     }

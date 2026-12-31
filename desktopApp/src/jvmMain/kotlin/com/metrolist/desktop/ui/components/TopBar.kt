@@ -616,7 +616,7 @@ fun DesktopWindowScope.TopBarWithPlayer(
                                                     iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
                                                 ),
                                         )
-                                        Text(
+                                        if (PlayerState.isCrossfading) DesktopMixingLabel(colorScheme.onPrimaryContainer) else Text(
                                             currentTrack.artists.joinToString { it.displayName },
                                             style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1,

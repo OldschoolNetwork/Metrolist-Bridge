@@ -44,6 +44,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.metrolist.shared.ui.theme.ambientGlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -198,6 +199,8 @@ private fun StandardMiniplayer(
     transparentWindow: Boolean,
 ) {
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
+    val ambient = Settings.shared.miniPlayerBackgroundStyle == "AMBIENT"
+    val colorScheme = if (ambient) androidx.compose.material3.darkColorScheme(primary = UiState.seedColor) else colorScheme
     Surface(
         modifier =
             Modifier
@@ -216,7 +219,7 @@ private fun StandardMiniplayer(
             contentAlignment = Alignment.Center,
         ) {
             if (!OsUtil.isLinux) {
-                if (Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                if (Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK") {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
                         artworkPreview = PlayerState.artworkPreview,
@@ -229,7 +232,10 @@ private fun StandardMiniplayer(
                             ),
                     )
                 }
-                if (!PlayerState.miniplayerFocusMode) {
+                if (ambient) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color.Black)
+                    .ambientGlow(com.metrolist.shared.ui.theme.ambientSeed(UiState.seedColor, colorScheme.primary)))
+            } else if (!PlayerState.miniplayerFocusMode) {
                     Box(
                         modifier =
                             Modifier
@@ -290,7 +296,7 @@ private fun StandardMiniplayer(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val artists = PlayerState.currentTrack?.artists ?: emptyList()
-                            ArtistSubtitle(
+                            if (PlayerState.isCrossfading) DesktopMixingLabel(colorScheme.onSurface) else ArtistSubtitle(
                                 artists = artists,
                                 onArtistClick = { artistId ->
                                     ArtistState.fetchArtistData(artistId)
@@ -430,7 +436,10 @@ private fun FocusModeMiniplayer(
                 contentScale = ContentScale.Crop,
             )
 
-            if (showControls) {
+            if (showControls && Settings.shared.miniPlayerBackgroundStyle == "AMBIENT") {
+                Box(Modifier.fillMaxSize().background(Color.Black)
+                    .ambientGlow(com.metrolist.shared.ui.theme.ambientSeed(UiState.seedColor, colorScheme.primary)))
+            } else if (showControls) {
                 Box(
                     modifier =
                         Modifier
@@ -503,7 +512,7 @@ private fun FocusModeMiniplayer(
                                         velocity = 30.dp,
                                     ),
                         )
-                        ArtistSubtitle(
+                        if (PlayerState.isCrossfading) DesktopMixingLabel(Color.White) else ArtistSubtitle(
                             artists = PlayerState.currentTrack?.artists.orEmpty(),
                             onArtistClick = { artistId ->
                                 ArtistState.fetchArtistData(artistId)

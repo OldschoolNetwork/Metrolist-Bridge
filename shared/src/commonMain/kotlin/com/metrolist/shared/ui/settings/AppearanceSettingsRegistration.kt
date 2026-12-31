@@ -99,7 +99,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             ) { id ->
                 settings.themeMode = ThemeMode.valueOf(id)
             }
-            if (selectedThemeMode == ThemeMode.PURE_BLACK && !tvLayout && host.platform == SettingsPlatform.ANDROID) {
+            if (selectedThemeMode == ThemeMode.PURE_BLACK && !tvLayout && host.platform in listOf(SettingsPlatform.ANDROID, SettingsPlatform.DESKTOP)) {
                 switch(id = "bridgeGlow", title = stringResource(Res.string.bridge_glow),
                     checked = settings.bridgeGlow) { settings.bridgeGlow = it }
                 if (settings.bridgeGlow) {
@@ -680,6 +680,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 add(SettingsChoice(PlayerBackgroundStyle.GRADIENT.name, stringResource(Res.string.gradient)))
                 add(SettingsChoice(PlayerBackgroundStyle.ANIMATED_GRADIENT.name, stringResource(Res.string.animated_gradient)))
                 add(SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)))
+                add(SettingsChoice(PlayerBackgroundStyle.AMBIENT.name, stringResource(Res.string.bridge_glow)))
             }
         val selectedBackground = settings.playerBackgroundStyle
         val selectedSliderStyle =
@@ -789,6 +790,21 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     choices = playerBackgroundChoices,
                     selectedChoiceId = selectedBackground.name,
                 ) { settings.playerBackgroundStyle = PlayerBackgroundStyle.valueOf(it) }
+                if (host.platform == SettingsPlatform.DESKTOP) {
+                    val miniStyles = listOf(
+                        SettingsChoice("DEFAULT", stringResource(Res.string.themed)),
+                        SettingsChoice("BLURRED_ARTWORK", stringResource(Res.string.blurred_artwork)),
+                        SettingsChoice("AMBIENT", stringResource(Res.string.bridge_glow)),
+                    )
+                    val mini = miniStyles.firstOrNull { it.id == settings.miniPlayerBackgroundStyle } ?: miniStyles.first()
+                    choice(
+                        id = "miniPlayerBackground",
+                        title = stringResource(Res.string.appearance_mini_player),
+                        valueLabel = mini.label,
+                        choices = miniStyles,
+                        selectedChoiceId = mini.id,
+                    ) { settings.miniPlayerBackgroundStyle = it }
+                }
             }
             group("progress", stringResource(Res.string.progress_bar)) {
                 choice(
@@ -970,6 +986,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 SettingsChoice("BLURRED_ARTWORK", stringResource(Res.string.blurred_artwork)),
                 SettingsChoice("GRADIENT", stringResource(Res.string.gradient)),
                 SettingsChoice("SOLID_BLACK", stringResource(Res.string.solid_black)),
+                SettingsChoice("AMBIENT", stringResource(Res.string.bridge_glow)),
             )
         val selectedMiniPlayerBackground =
             settings.miniPlayerBackgroundStyle.takeIf { selected -> miniPlayerBackgroundChoices.any { it.id == selected } } ?: "DEFAULT"

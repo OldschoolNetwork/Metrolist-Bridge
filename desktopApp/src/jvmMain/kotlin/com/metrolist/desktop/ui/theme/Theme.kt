@@ -97,7 +97,15 @@ fun MetrolistTheme(
             shapes = MaterialTheme.shapes,
             typography = AppTypography(),
             motionScheme = MotionScheme.expressive(),
-            content = content,
+            content = {
+                val glow = if (pureBlack && Settings.shared.bridgeGlow) {
+                    com.metrolist.shared.ui.theme.ambientSeed(seedColor, MaterialTheme.colorScheme.primary)
+                } else null
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.metrolist.shared.ui.theme.LocalAmbientGlow provides glow,
+                    content = content,
+                )
+            },
         )
     }
 }

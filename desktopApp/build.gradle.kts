@@ -300,6 +300,7 @@ kotlin {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
                 implementation(libs.okhttp)
+                implementation("com.android.tools.build:apksig:9.5.3")
                 implementation(libs.room.runtime)
                 implementation(libs.materialKolor)
 
