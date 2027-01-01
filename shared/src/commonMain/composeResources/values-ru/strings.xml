@@ -312,7 +312,7 @@
     <string name="settings_open_supported_links_title">Открывать поддерживаемые ссылки</string>
     <string name="settings_updates_title">Обновления</string>
     <string name="settings_updates_available_description">Доступно новое обновление Metrolist</string>
-    <string name="settings_about_title">О Metrolist</string>
+    <string name="settings_about_title">О Metrolist Bridge</string>
     <string name="settings_search_placeholder">Поиск настроек</string>
     <string name="settings_search_no_results">Настройки не найдены</string>
     <string name="settings_search_no_results_desc">Нет совпадений для %1$s</string>
@@ -1405,7 +1405,7 @@
     <string name="menu_keyboard_shortcuts">Сочетания клавиш</string>
     <string name="menu_application_logs">Логи приложения</string>
     <string name="menu_report_issue">Сообщить о проблеме…</string>
-    <string name="menu_about_metrolist">О Metrolist</string>
+    <string name="menu_about_metrolist">О Metrolist Bridge</string>
     <string name="menu_song">Песня</string>
     <string name="menu_stop">Стоп</string>
     <string name="menu_go_to_current_song">Перейти к текущей песне</string>
@@ -3124,8 +3124,10 @@
     <string name="bridge_pair_connect">Связать плееры</string>
     <string name="bridge_pair_restart">Восстановить и перезапустить</string>
     <string name="bridge_link_tv">Подключите телефон</string>
+    <string name="bridge_receive_phone">Перенос со старого телефона</string>
+    <string name="bridge_phone_scan_steps">Подключите оба телефона к одной сети Wi-Fi. На старом телефоне откройте «Устройства», нажмите «Сканировать QR-код» и после привязки выберите «Передать копию».</string>
     <string name="bridge_link_camera">Откройте Metrolist на телефоне. В разделе «Устройства» нажмите «Сканировать QR-код».</string>
-    <string name="bridge_link_method">Подключить ТВ или компьютер</string>
+    <string name="bridge_link_method">Подключить телефон, ТВ или компьютер</string>
     <string name="bridge_link_details">Наведите камеру на код с его экрана. После подключения можно перенести профиль.</string>
     <string name="bridge_link_direct">Связать с устройством «%1$s»?</string>
     <string name="bridge_link_trust">Это устройство сможет запускать музыку и управлять воспроизведением без повторного кода. Подключайте только знакомые устройства.</string>

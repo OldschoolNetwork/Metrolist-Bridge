@@ -740,8 +740,10 @@
     <string name="bridge_tv_crossfade_only">이 TV는 자원이 제한되어 있습니다. 크로스파이드는 로컬 재생에 사용할 수 있습니다. 호환 가능한 전화는 캐스팅 중에 AutoMix를 처리할 수 있습니다.</string>
     <string name="bridge_tv_light_mix">이 TV는 가벼운 비트 감지 기능을 사용합니다. 더 빠른 전화는 캐스팅을 할 때 오디오를 섞을 수 있습니다.</string>
     <string name="bridge_link_tv">휴대폰을 연결하세요</string>
+    <string name="bridge_receive_phone">이전 휴대전화에서 가져오기</string>
+    <string name="bridge_phone_scan_steps">전화로 메트로리스트를 열어봐 디바이스에 가서 QR 코드를 스캔하세요. 복사본을 보내.</string>
     <string name="bridge_link_camera">전화로 메트로리스트를 열어봐 디바이스에 가서 QR 코드를 스캔하세요.</string>
-    <string name="bridge_link_method">텔레비전이나 컴퓨터 연결</string>
+    <string name="bridge_link_method">QR 코드, 커플링 및 프로필 전송</string>
     <string name="bridge_link_details">스크린에 코드를 스캔해 연결 후 프로파일을 복사할 수 있습니다.</string>
     <string name="bridge_link_direct">%1$s 링크?</string>
     <string name="bridge_link_trust">이 기기는 다른 코드 없이 재생을 시작하고 음악을 제어할 수 있습니다. 신뢰할 수 있는 연결 장치만</string>

@@ -296,7 +296,7 @@
     <string name="settings_open_supported_links_title">Open ondersteunde links</string>
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_available_description">Een nieuwe Metrolist update is beschikbaar</string>
-    <string name="settings_about_title">Over Metrolist</string>
+    <string name="settings_about_title">Over Metrolist Bridge</string>
     <string name="settings_search_placeholder">Zoek instellingen</string>
     <string name="settings_search_no_results">Geen instellingen gevonden</string>
     <string name="settings_search_no_results_desc">Geen resultaten voor %1$s gevonden</string>
@@ -1569,8 +1569,10 @@
     <string name="bridge_tv_crossfade_only">Deze tv heeft beperkte middelen. Crossfade is beschikbaar voor lokale afspelen. Een compatibele telefoon kan AutoMix verwerken bij casting.</string>
     <string name="bridge_tv_light_mix">Deze tv gebruikt lichtgewicht ritme detectie. Een snellere telefoon kan het geluid mixen tijdens het casten.</string>
     <string name="bridge_link_tv">Verbind je telefoon</string>
+    <string name="bridge_receive_phone">Overzetten vanaf oude telefoon</string>
+    <string name="bridge_phone_scan_steps">Open Metrolist op je telefoon. Ga naar Devices en kies Scan QR code. Stuur een kopie.</string>
     <string name="bridge_link_camera">Open Metrolist op je telefoon. Ga naar Devices en kies Scan QR code.</string>
-    <string name="bridge_link_method">Verbind een televisie of computer</string>
+    <string name="bridge_link_method">QR-code, koppeling en profieloverdracht</string>
     <string name="bridge_link_details">Scan de code op het scherm. Je kunt je profiel kopiëren na het koppelen.</string>
     <string name="bridge_link_direct">Link %1$s?</string>
     <string name="bridge_link_trust">Dit apparaat zal de afspeling kunnen starten en muziek kunnen controleren zonder andere code. Alleen verbindingsapparaten die je vertrouwt.</string>

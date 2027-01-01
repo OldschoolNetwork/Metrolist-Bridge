@@ -804,8 +804,10 @@
     <string name="bridge_tv_crossfade_only">Ta TV ima omejene vire. Crossfade je na voljo za lokalno oddajo. Kompatibilni telefon lahko obdeluje AutoMix med odlivom.</string>
     <string name="bridge_tv_light_mix">Ta televizor uporablja lahkočasno detekcijo. Hitrejši telefon lahko meša zvok pri oddajanju.</string>
     <string name="bridge_link_tv">Poveži telefon</string>
+    <string name="bridge_receive_phone">Prenesi s starega telefona</string>
+    <string name="bridge_phone_scan_steps">Odprite Metrolist na telefon. Pojdite v Napravo in izberite Skeniranje QR koda. Pošlji kopijo.</string>
     <string name="bridge_link_camera">Odprite Metrolist na telefon. Pojdite v Napravo in izberite Skeniranje QR koda.</string>
-    <string name="bridge_link_method">Povežite televizor ali računalnik</string>
+    <string name="bridge_link_method">QR-kod, povezovanje in prenos profila</string>
     <string name="bridge_link_details">Skenirajte kodo na zaslonu. Ko povežete, lahko kopirate svoj profil.</string>
     <string name="bridge_link_direct">Povezava %1$s?</string>
     <string name="bridge_link_trust">Ta naprava bo lahko začela odboj in nadzor glasbe brez druge kode. Samo povezovalne naprave, ki jim zaupate.</string>

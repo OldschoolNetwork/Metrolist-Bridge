@@ -756,8 +756,10 @@
     <string name="bridge_tv_crossfade_only">לטלוויזיה הזאת יש משאבים מוגבלים. קרוספייד זמין לשידור מקומי. טלפון תואם יכול לעבד את AutoMix בעת ההפקה.</string>
     <string name="bridge_tv_light_mix">הטלוויזיה הזאת משתמשת בלשמת תנועות קלות. טלפון מהיר יותר יכול לערבב את האודיו בעת ההפקה.</string>
     <string name="bridge_link_tv">חיבור הטלפון שלך</string>
+    <string name="bridge_receive_phone">העברה מהטלפון הישן</string>
+    <string name="bridge_phone_scan_steps">פתח את Metrolist בטלפון שלך. לכו למכשירים ולחליטו סריקה קוד QR. שלח עותק.</string>
     <string name="bridge_link_camera">פתח את Metrolist בטלפון שלך. לכו למכשירים ולחליטו סריקה קוד QR.</string>
-    <string name="bridge_link_method">קישור טלוויזיה או מחשב</string>
+    <string name="bridge_link_method">קוד QR, זוג ושיגור פרופיל</string>
     <string name="bridge_link_details">סרחי את הקוד על המסך שלו. אתה יכול להעתיק את הפרופיל שלך לאחר הקשר.</string>
     <string name="bridge_link_direct">קשר %1$s?</string>
     <string name="bridge_link_trust">המכשיר הזה יוכל להתחיל את ההשחקה ולשלוט במוזיקה ללא קוד נוסף. רק מכשירי חיבור שאתה סומך עליהם.</string>

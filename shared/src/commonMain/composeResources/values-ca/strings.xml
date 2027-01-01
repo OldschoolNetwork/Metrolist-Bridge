@@ -299,7 +299,7 @@
     <string name="settings_open_supported_links_title">Obre enllaços compatibles</string>
     <string name="settings_updates_title">Actualitzacions</string>
     <string name="settings_updates_available_description">Hi ha una nova actualització de Metrolist disponible</string>
-    <string name="settings_about_title">Quant a Metrolist</string>
+    <string name="settings_about_title">Quant a Metrolist Bridge</string>
     <string name="settings_search_placeholder">Cerca als paràmetres</string>
     <string name="settings_search_no_results">No s’han trobat paràmetres</string>
     <string name="settings_search_no_results_desc">No s’han trobat coincidències per %1$s</string>
@@ -1356,7 +1356,7 @@
     <string name="menu_keyboard_shortcuts">Dreceres de teclat</string>
     <string name="menu_application_logs">Registres de l’aplicació</string>
     <string name="menu_report_issue">Informa d’un problema…</string>
-    <string name="menu_about_metrolist">Quant a Metrolist</string>
+    <string name="menu_about_metrolist">Quant a Metrolist Bridge</string>
     <string name="menu_song">Cançó</string>
     <string name="menu_stop">Atura</string>
     <string name="menu_go_to_current_song">Ves a la cançó actual</string>
@@ -2827,8 +2827,10 @@
     <string name="bridge_tv_crossfade_only">Aquesta televisió té recursos limitats. Crossfade està disponible per a reproducció local. Un telèfon compatible pot processar AutoMix en el casting.</string>
     <string name="bridge_tv_light_mix">Aquest televisor utilitza detecció de ritmes lleugers. Un telèfon més ràpid pot mesclar l'àudio en el casting.</string>
     <string name="bridge_link_tv">Coneix el telèfon</string>
+    <string name="bridge_receive_phone">Transfereix des del telèfon antic</string>
+    <string name="bridge_phone_scan_steps">Obri Metrolist al teu telèfon. Passa a Dispositius i triar escanear el codi QR. Enviar una còpia.</string>
     <string name="bridge_link_camera">Obri Metrolist al teu telèfon. Passa a Dispositius i triar escanear el codi QR.</string>
-    <string name="bridge_link_method">Conectar un televisor o ordinador</string>
+    <string name="bridge_link_method">Codi QR, empareig i transferència de perfil</string>
     <string name="bridge_link_details">Escaneja el codi a la pantalla. Pots copiar el teu perfil després de enllaçar.</string>
     <string name="bridge_link_direct">Enllaç %1$s?</string>
     <string name="bridge_link_trust">Aquest dispositiu serà capaç de començar la reproducció i controlar la música sense cap altre codi. Només connectar dispositius que confiis.</string>

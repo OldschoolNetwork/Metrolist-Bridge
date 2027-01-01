@@ -300,7 +300,7 @@
     <string name="settings_open_supported_links_title">Desteklenen bağlantıları aç</string>
     <string name="settings_updates_title">Güncellemeler</string>
     <string name="settings_updates_available_description">Yeni bir Metrolist güncellemesi mevcut</string>
-    <string name="settings_about_title">Metrolist hakkında</string>
+    <string name="settings_about_title">Metrolist Bridge hakkında</string>
     <string name="settings_search_placeholder">Ayarlarda ara</string>
     <string name="settings_search_no_results">Ayar bulunamadı</string>
     <string name="settings_search_no_results_desc">"%1$s" için eşleşme yok</string>
@@ -1338,7 +1338,7 @@
     <string name="menu_keyboard_shortcuts">Klavye kısayolları</string>
     <string name="menu_application_logs">Uygulama günlükleri</string>
     <string name="menu_report_issue">Sorun bildir…</string>
-    <string name="menu_about_metrolist">Metrolist hakkında</string>
+    <string name="menu_about_metrolist">Metrolist Bridge hakkında</string>
     <string name="menu_song">Şarkı</string>
     <string name="menu_stop">Durdur</string>
     <string name="menu_go_to_current_song">Çalan şarkıya git</string>
@@ -2829,8 +2829,10 @@
     <string name="bridge_tv_crossfade_only">Bu TV'nin sınırlı kaynakları var. Crossfade yerel oynatma için kullanılabilir. Uyumlu bir telefon, Casting sırasında AutoMix'i işleyebilir.</string>
     <string name="bridge_tv_light_mix">Bu televizyon hafif ritim algılayıcısını kullanıyor. Daha hızlı bir telefon, sesleri karıştırırken.</string>
     <string name="bridge_link_tv">Telefonunu bağla</string>
+    <string name="bridge_receive_phone">Eski telefondan aktar</string>
+    <string name="bridge_phone_scan_steps">Telefonda Metrolist'i aç. Cihazlara gidin ve QR kodunu tarayın. Bir kopyası gönder.</string>
     <string name="bridge_link_camera">Telefonda Metrolist'i aç. Cihazlara gidin ve QR kodunu tarayın.</string>
-    <string name="bridge_link_method">Televizyon veya bilgisayar bağlantısı</string>
+    <string name="bridge_link_method">QR kodu, eşleştirme ve profil aktarımı</string>
     <string name="bridge_link_details">Ekranındaki kodu tarayın. Bir bağlantı kurduktan sonra profilinizi kopyalayabilirsiniz.</string>
     <string name="bridge_link_direct">%1$s bağlantısı mı?</string>
     <string name="bridge_link_trust">Bu aygıt çalmayı başlatabilir ve müzikleri başka bir kod olmadan kontrol edebilir. Sadece güvendiğiniz bağlantı cihazları.</string>

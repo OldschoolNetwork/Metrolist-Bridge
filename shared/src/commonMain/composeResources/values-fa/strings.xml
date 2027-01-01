@@ -838,8 +838,10 @@
     <string name="bridge_tv_crossfade_only">این تلویزیون منابع محدودی دارد. کراس فید برای پخش محلی در دسترس است یک تلفن سازگار می تواند AutoMix را در هنگام کاسینگ پردازش کند.</string>
     <string name="bridge_tv_light_mix">این تلویزیون از تشخیص ضربان سبک استفاده می کند. تلفن سریع تر می تواند صدا را هنگام کاسینگ مخلوط کند.</string>
     <string name="bridge_link_tv">تلفن هاتون رو وصل کن</string>
+    <string name="bridge_receive_phone">انتقال از تلفن قدیمی</string>
+    <string name="bridge_phone_scan_steps">"مترولیس" رو از تلفن باز کن. به دستگاه ها بروید و کد QR را اسکن کنید. یه کپی بفرست.</string>
     <string name="bridge_link_camera">"مترولیس" رو از تلفن باز کن. به دستگاه ها بروید و کد QR را اسکن کنید.</string>
-    <string name="bridge_link_method">یک تلویزیون یا کامپیوتر را وصل کنید</string>
+    <string name="bridge_link_method">کد QR، پیوند و انتقال پروفایل</string>
     <string name="bridge_link_details">کد رو روی صفحه اش اسکن کن بعد از ارتباط مي توني پروفايلت رو کپي کني.</string>
     <string name="bridge_link_direct">لینک %1$s؟</string>
     <string name="bridge_link_trust">این دستگاه قادر خواهد بود پخش و کنترل موسیقی را بدون کد دیگری آغاز کند. فقط دستگاه هاي ارتباطي که بهشون اعتماد مي کني</string>

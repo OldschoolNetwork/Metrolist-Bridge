@@ -102,7 +102,7 @@ fun BridgeLinkHost(
         BridgeLinks.open = false
     }
     if (onboardingNext != null && restoreLinked != null) {
-        TvQuickLink(manager, directory, restoreLinked, true, onboardingNext)
+        QuickLinkReceiver(manager, directory, restoreLinked, true, onboardingNext)
         return
     }
     if (!BridgeLinks.open) return
@@ -110,7 +110,7 @@ fun BridgeLinkHost(
         androidx.compose.ui.window.Popup(
             alignment = Alignment.Center, onDismissRequest = ::close,
             properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-        ) { TvQuickLink(manager, directory, restoreLinked, false, ::close) }
+        ) { QuickLinkReceiver(manager, directory, restoreLinked, false, ::close) }
         return
     }
     if (!tv && BridgeLinks.scannedKey.isNotEmpty() && BridgeLinks.target.isNotEmpty()) {

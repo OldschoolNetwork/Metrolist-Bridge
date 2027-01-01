@@ -748,8 +748,10 @@
     <string name="bridge_tv_crossfade_only">Този телевизор има ограничени ресурси. Crossfade е наличен за местно възпроизвеждане. Съвместимият телефон може да обработва AutoMix при кастинга.</string>
     <string name="bridge_tv_light_mix">Този телевизор използва лекоразбиращ ритъм. По-бързият телефон може да смесва аудио при кастинга.</string>
     <string name="bridge_link_tv">Свържи телефона си</string>
+    <string name="bridge_receive_phone">Прехвърляне от стар телефон</string>
+    <string name="bridge_phone_scan_steps">Отворете метролиста на телефона си. Отидете в Устройства и изберете Сканиране на QR код. Изпрати копие.</string>
     <string name="bridge_link_camera">Отворете метролиста на телефона си. Отидете в Устройства и изберете Сканиране на QR код.</string>
-    <string name="bridge_link_method">Свържете телевизор или компютър</string>
+    <string name="bridge_link_method">QR код, свързване и прехвърляне на профили</string>
     <string name="bridge_link_details">Сканирайте кода на екрана. Можете да копирате профила си след свързване.</string>
     <string name="bridge_link_direct">Свързване %1$s?</string>
     <string name="bridge_link_trust">Това устройство ще може да започне възпроизвеждането и да контролира музиката без друг код. Само свързвайте устройства, на които вярвате.</string>

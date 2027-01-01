@@ -304,7 +304,7 @@
     <string name="settings_open_supported_links_title">Abrir links suportados</string>
     <string name="settings_updates_title">Atualizações</string>
     <string name="settings_updates_available_description">Uma nova atualização do Metrolist está disponível</string>
-    <string name="settings_about_title">Sobre o Metrolist</string>
+    <string name="settings_about_title">Sobre o Metrolist Bridge</string>
     <string name="settings_search_placeholder">Buscar configurações</string>
     <string name="settings_search_no_results">Nenhuma configuração foi encontrada</string>
     <string name="settings_search_no_results_desc">Não foram encontradas correspondências para %1$s</string>
@@ -1473,7 +1473,7 @@
     <string name="menu_keyboard_shortcuts">Teclas de atalho</string>
     <string name="menu_application_logs">Registros do aplicativo</string>
     <string name="menu_report_issue">Reportar um problema…</string>
-    <string name="menu_about_metrolist">Sobre o Metrolist</string>
+    <string name="menu_about_metrolist">Sobre o Metrolist Bridge</string>
     <string name="menu_go_to_current_song">Ir para a música atual</string>
     <string name="menu_set_volume_maximum">Colocar o volume no máximo</string>
     <string name="menu_set_volume_minimum">Colocar o volume no mínimo</string>
@@ -2580,8 +2580,10 @@
     <string name="bridge_tv_crossfade_only">Esta TV tem recursos limitados. O Crossfade está disponível para reprodução local. Um telefone compatível pode processar o AutoMix durante o casting.</string>
     <string name="bridge_tv_light_mix">Esta televisão usa detecção de batimentos leve. Um telefone mais rápido pode misturar o áudio ao lançar.</string>
     <string name="bridge_link_tv">Conecte o telefone</string>
+    <string name="bridge_receive_phone">Transferir do celular antigo</string>
+    <string name="bridge_phone_scan_steps">Abre o Metrolist no teu telefone. Vá para Dispositivos e escolha o código QR. Envie uma cópia.</string>
     <string name="bridge_link_camera">Abre o Metrolist no teu telefone. Vá para Dispositivos e escolha o código QR.</string>
-    <string name="bridge_link_method">Conectar uma televisão ou computador</string>
+    <string name="bridge_link_method">Código QR, acoplamento e transferência de perfil</string>
     <string name="bridge_link_details">Escanear o código na tela. Pode copiar o seu perfil depois de ligar.</string>
     <string name="bridge_link_direct">Ligação %1$s?</string>
     <string name="bridge_link_trust">Este dispositivo poderá iniciar a reprodução e controlar a música sem outro código. Apenas os dispositivos de ligação em que confias.</string>

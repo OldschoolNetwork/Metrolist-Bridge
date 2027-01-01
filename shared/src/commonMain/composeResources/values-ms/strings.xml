@@ -282,7 +282,7 @@
     <string name="settings_open_supported_links_title">Buka pautan yang disokong</string>
     <string name="settings_updates_title">Kemas kini</string>
     <string name="settings_updates_available_description">Kemas kini Metrolist baharu tersedia</string>
-    <string name="settings_about_title">Tentang Metrolist</string>
+    <string name="settings_about_title">Tentang Metrolist Bridge</string>
     <string name="settings_search_placeholder">Cari tetapan</string>
     <string name="settings_search_no_results">Tiada tetapan ditemui</string>
     <string name="settings_search_no_results_desc">Tiada padanan untuk %1$s</string>
@@ -1477,8 +1477,10 @@
     <string name="bridge_tv_crossfade_only">TV ini mempunyai sumber yang terhad. Crossfade boleh dimainkan secara tempatan. Telefon yang serasi boleh memproses AutoMix semasa casting.</string>
     <string name="bridge_tv_light_mix">TV ini menggunakan pengesan denyutan ringan. Telefon yang lebih pantas boleh mencampur audio semasa casting.</string>
     <string name="bridge_link_tv">Sambungkan telefon anda</string>
+    <string name="bridge_receive_phone">Pindahkan daripada telefon lama</string>
+    <string name="bridge_phone_scan_steps">Buka Metrolist di telefon anda. Pergi ke Peranti dan pilih Scan kod QR. Kirim salinan.</string>
     <string name="bridge_link_camera">Buka Metrolist di telefon anda. Pergi ke Peranti dan pilih Scan kod QR.</string>
-    <string name="bridge_link_method">Sambungkan televisyen atau komputer</string>
+    <string name="bridge_link_method">Kod QR, pengpasangan dan pemindahan profil</string>
     <string name="bridge_link_details">Periksa kod di skrinnya. Anda boleh menyalin profil anda selepas menyambung.</string>
     <string name="bridge_link_direct">Hubungan %1$s?</string>
     <string name="bridge_link_trust">Peranti ini akan dapat memulakan pemutaran dan mengawal muzik tanpa kod lain. Hanya peranti pautan yang anda percaya.</string>

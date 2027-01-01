@@ -26,24 +26,25 @@ import org.jetbrains.compose.resources.stringResource
 private enum class LinkPhase { SCAN, LINKING, PAIRED, COPY, CONFIRM, DONE, EXPIRED, ERROR, FAILED }
 
 @Composable
-internal fun TvQuickLink(
+fun QuickLinkReceiver(
     manager: DeviceConnectManager,
     directory: File,
     restore: suspend (File, String) -> Unit,
     onboarding: Boolean,
     finish: () -> Unit,
+    phone: Boolean = false,
 ) {
     val state by manager.state.collectAsState()
     var attempt by remember { mutableIntStateOf(0) }
     val secret = remember(attempt) { BridgeProfile.newCode() }
-    val file = remember(secret) { File(directory, "qr-" + java.util.UUID.randomUUID() + ".zip") }
+    val file = remember(secret) { File(directory, "bridge-qr-" + java.util.UUID.randomUUID() + ".zip") }
     var phase by remember(secret) { mutableStateOf(LinkPhase.SCAN) }
     var sender by remember(secret) { mutableStateOf("") }
     val available = state.enabled && state.localDeviceId.isNotBlank() && state.serverRunning && state.localAddress.isNotBlank()
     val scope = rememberCoroutineScope()
     DisposableEffect(secret) { onDispose { manager.endInvitation(secret); file.delete() } }
     LaunchedEffect(secret, available) {
-        if (!available) return@LaunchedEffect
+        if (!available || phase != LinkPhase.SCAN) return@LaunchedEffect
         manager.beginInvitation(secret)
         try {
             val linked = withTimeoutOrNull(180000L) { manager.qrStep.first { it?.second == "link" } }
@@ -59,6 +60,7 @@ internal fun TvQuickLink(
             }
             phase = if (file.isFile) LinkPhase.CONFIRM else LinkPhase.DONE
         } catch (e: CancellationException) {
+            if (phase == LinkPhase.PAIRED || phase == LinkPhase.COPY) phase = LinkPhase.FAILED
             throw e
         } catch (_: Exception) {
             phase = if (phase == LinkPhase.COPY) LinkPhase.FAILED else LinkPhase.ERROR
@@ -66,6 +68,7 @@ internal fun TvQuickLink(
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(phase) {
+        if (phone) return@LaunchedEffect
         withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
@@ -75,14 +78,19 @@ internal fun TvQuickLink(
     val confirm = phase == LinkPhase.CONFIRM
     val waiting = phase == LinkPhase.PAIRED || phase == LinkPhase.COPY
     val title = when (phase) {
-        LinkPhase.SCAN -> Res.string.bridge_link_tv
+        LinkPhase.SCAN -> if (phone) Res.string.bridge_receive_phone else Res.string.bridge_link_tv
         LinkPhase.COPY -> Res.string.bridge_link_copying
         LinkPhase.CONFIRM -> Res.string.bridge_link_restore
         LinkPhase.ERROR, LinkPhase.FAILED, LinkPhase.EXPIRED -> Res.string.bridge_link_refresh
         else -> Res.string.bridge_link_ok
     }
     val description = when (phase) {
-        LinkPhase.SCAN -> if (available) Res.string.bridge_link_camera else if (state.enabled) Res.string.bridge_link_busy else Res.string.bridge_link_off
+        LinkPhase.SCAN -> when {
+            !available && (phone || state.serverFailed) -> Res.string.bridge_link_problem
+            !available -> if (state.enabled) Res.string.bridge_link_busy else Res.string.bridge_link_off
+            phone -> Res.string.bridge_phone_scan_steps
+            else -> Res.string.bridge_link_camera
+        }
         LinkPhase.CONFIRM -> Res.string.bridge_pair_replace
         LinkPhase.EXPIRED -> Res.string.bridge_link_expired
         LinkPhase.FAILED -> Res.string.bridge_link_copy_fail
@@ -91,6 +99,69 @@ internal fun TvQuickLink(
         LinkPhase.COPY -> Res.string.bridge_link_copying
         else -> Res.string.bridge_link_ok_body
     }
+    val primaryLabel = stringResource(when {
+        retry -> Res.string.bridge_link_refresh
+        confirm -> Res.string.bridge_pair_restart
+        onboarding && scan -> Res.string.bridge_link_manual
+        scan || phase == LinkPhase.PAIRED -> Res.string.cancel
+        else -> Res.string.bridge_link_finish
+    })
+    fun proceed() {
+        when {
+            retry -> attempt++
+            confirm -> {
+                phase = LinkPhase.COPY
+                scope.launch {
+                    try { restore(file, sender) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { phase = LinkPhase.FAILED }
+                }
+            }
+            else -> finish()
+        }
+    }
+
+    @Composable
+    fun code(side: androidx.compose.ui.unit.Dp) {
+        Box(Modifier.size(side).background(Color.White, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+            LinkQr(state.localDeviceId, secret, state.localAddress + ":" + state.serverPort, state.localDeviceName, side - 22.dp)
+        }
+    }
+
+    if (phone) {
+        val scroll = rememberScrollState()
+        LaunchedEffect(phase) { scroll.scrollTo(0) }
+        Surface(color = colors.surface, shape = MaterialTheme.shapes.extraLarge) {
+            Column(
+                modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(scroll).padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(state.localDeviceName.ifBlank { "Metrolist Bridge" }, color = colors.primary,
+                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                if (scan && available) {
+                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        code(minOf(maxWidth, 260.dp))
+                    }
+                }
+                if (phase != LinkPhase.COPY) {
+                    Text(stringResource(description), color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                }
+                if (waiting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (phase != LinkPhase.COPY) {
+                    if (scan || phase == LinkPhase.PAIRED) {
+                        TextButton(onClick = ::proceed) { Text(primaryLabel) }
+                    } else {
+                        Button(onClick = ::proceed, modifier = Modifier.fillMaxWidth()) { Text(primaryLabel) }
+                        if (retry || confirm) TextButton(onClick = finish) { Text(stringResource(Res.string.cancel)) }
+                    }
+                }
+            }
+        }
+        return
+    }
     Surface(Modifier.fillMaxSize(), color = colors.surface) {
         Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally),
@@ -98,9 +169,7 @@ internal fun TvQuickLink(
             if (scan && available) {
                 BoxWithConstraints(Modifier.fillMaxHeight().fillMaxWidth(.36f), contentAlignment = Alignment.Center) {
                     val side = minOf(maxWidth, maxHeight, 260.dp)
-                    Box(Modifier.size(side).background(Color.White, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                        LinkQr(state.localDeviceId, secret, state.localAddress + ":" + state.serverPort, state.localDeviceName, side - 22.dp)
-                    }
+                    code(side)
                 }
             }
             val align = if (scan && available) Alignment.Start else Alignment.CenterHorizontally
@@ -113,26 +182,9 @@ internal fun TvQuickLink(
                 if (scan && available) Text(stringResource(Res.string.bridge_link_confirm), fontSize = 15.sp, lineHeight = 21.sp, textAlign = textAlign)
                 if (waiting || (scan && !available && state.enabled)) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = {
-                        when {
-                            retry -> attempt++
-                            confirm -> scope.launch {
-                                phase = LinkPhase.COPY
-                                try { restore(file, sender) }
-                                catch (e: CancellationException) { throw e }
-                                catch (_: Exception) { phase = LinkPhase.FAILED }
-                            }
-                            else -> finish()
-                        }
-                    }, enabled = phase != LinkPhase.COPY,
+                    Button(onClick = ::proceed, enabled = phase != LinkPhase.COPY,
                         modifier = Modifier.focusRequester(focus).tvFocusHighlight(RoundedCornerShape(50)).heightIn(min = 48.dp)) {
-                        Text(stringResource(when {
-                            retry -> Res.string.bridge_link_refresh
-                            confirm -> Res.string.bridge_pair_restart
-                            onboarding && scan -> Res.string.bridge_link_manual
-                            scan -> Res.string.cancel
-                            else -> Res.string.bridge_link_finish
-                        }))
+                        Text(primaryLabel)
                     }
                     if (retry || confirm) OutlinedButton(onClick = finish) { Text(stringResource(Res.string.cancel)) }
                 }
@@ -152,7 +204,7 @@ internal fun PhoneQuickLink(
     val key = BridgeLinks.scannedKey
     val state by manager.state.collectAsState()
     val peer = state.peers.firstOrNull { it.id == id }
-    val name = (peer?.name ?: BridgeLinks.label).removePrefix("♫ ").ifBlank { "Metrolist TV" }
+    val name = (peer?.name ?: BridgeLinks.label).removePrefix("♫ ").ifBlank { "Metrolist Bridge" }
     val scope = rememberCoroutineScope()
     var phase by remember(id, key) { mutableStateOf(LinkPhase.SCAN) }
     DisposableEffect(key, id) { onDispose { manager.endInvitation(key) } }

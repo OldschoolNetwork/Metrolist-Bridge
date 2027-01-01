@@ -800,8 +800,10 @@
     <string name="bridge_tv_crossfade_only">Цей телевізор має обмежені ресурси. Crossfade доступний для локального відтворення. Сумісний телефон може обробляти AutoMix під час кастингу.</string>
     <string name="bridge_tv_light_mix">Цей телевізор використовує легке виявлення ударів. Швидший телефон може змішати аудіо під час кастингу.</string>
     <string name="bridge_link_tv">Підключіть свій телефон</string>
+    <string name="bridge_receive_phone">Перенести зі старого телефона</string>
+    <string name="bridge_phone_scan_steps">Відкрити "Метроліст" на телефоні. Перейдіть до пристроїв і виберіть сканування QR-коду. Відправити копію.</string>
     <string name="bridge_link_camera">Відкрити "Метроліст" на телефоні. Перейдіть до пристроїв і виберіть сканування QR-коду.</string>
-    <string name="bridge_link_method">З'єднати телевізор або комп'ютер</string>
+    <string name="bridge_link_method">QR-код, паравання і передача профілю</string>
     <string name="bridge_link_details">Скануйте код на екрані. Ви можете скопіювати свій профіль після посилання.</string>
     <string name="bridge_link_direct">Звязь %1$s?</string>
     <string name="bridge_link_trust">Цей пристрій зможе почати відтворення і керувати музикою без іншого коду. Тільки зв'язати пристрої, яким ти довіряєш.</string>

@@ -277,7 +277,7 @@
     <string name="settings_open_supported_links_title">Buka tautan yang didukung</string>
     <string name="settings_updates_title">Pembaruan</string>
     <string name="settings_updates_available_description">Pembaruan baru Metrolist tersedia</string>
-    <string name="settings_about_title">Tentang Metrolist</string>
+    <string name="settings_about_title">Tentang Metrolist Bridge</string>
     <string name="settings_search_placeholder">Cari pengaturan</string>
     <string name="settings_search_no_results">Tidak ada pengaturan yang ditemukan</string>
     <string name="settings_search_no_results_desc">Tidak menemukan kecocokan untuk %1$s</string>
@@ -1222,7 +1222,7 @@
     <string name="menu_keyboard_shortcuts">Pintasan keyboard</string>
     <string name="menu_application_logs">Log aplikasi</string>
     <string name="menu_report_issue">Laporkan masalah…</string>
-    <string name="menu_about_metrolist">Tentang Metrolist</string>
+    <string name="menu_about_metrolist">Tentang Metrolist Bridge</string>
     <string name="menu_song">Lagu</string>
     <string name="menu_back">Kembali</string>
     <string name="menu_new_playlist">Playlist baru</string>
@@ -2733,8 +2733,10 @@
     <string name="bridge_tv_crossfade_only">TV ini memiliki sumber daya terbatas. Crossfade tersedia untuk pemutaran lokal. Ponsel yang kompatibel dapat memproses AutoMix saat casting.</string>
     <string name="bridge_tv_light_mix">TV ini menggunakan deteksi denyut ringan. Ponsel yang lebih cepat bisa mencampur audio saat casting.</string>
     <string name="bridge_link_tv">Sambungkan ponselmu</string>
+    <string name="bridge_receive_phone">Transfer dari ponsel lama</string>
+    <string name="bridge_phone_scan_steps">Buka Metrolist di ponselmu. Pergi ke Perangkat dan pilih Scan kode QR. Kirimkan salinan.</string>
     <string name="bridge_link_camera">Buka Metrolist di ponselmu. Pergi ke Perangkat dan pilih Scan kode QR.</string>
-    <string name="bridge_link_method">Sambungkan TV atau komputer</string>
+    <string name="bridge_link_method">Kode QR, pengpasang dan transfer profil</string>
     <string name="bridge_link_details">Scan kode di layarnya. Anda dapat menyalin profil Anda setelah menghubungkan.</string>
     <string name="bridge_link_direct">Hubungan %1$s?</string>
     <string name="bridge_link_trust">Perangkat ini akan dapat memutar dan mengontrol musik tanpa kode lain. Hanya menghubungkan perangkat yang Anda percayai.</string>

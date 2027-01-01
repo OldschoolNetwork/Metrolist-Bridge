@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about_play_favorite_song
-import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.bridge_app_name
 import com.metrolist.shared.generated.resources.bridge_author
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
@@ -341,7 +341,7 @@ private fun AppHeaderCard(
             ) {
                 Image(
                     painter = logo,
-                    contentDescription = stringResource(Res.string.app_name),
+                    contentDescription = stringResource(Res.string.bridge_app_name),
                     colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
                     modifier = Modifier.padding(12.dp),
                 )
@@ -350,7 +350,7 @@ private fun AppHeaderCard(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = appName.ifBlank { stringResource(Res.string.app_name) },
+                text = appName.ifBlank { stringResource(Res.string.bridge_app_name) },
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurface,

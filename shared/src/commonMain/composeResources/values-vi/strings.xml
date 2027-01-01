@@ -697,7 +697,7 @@
     <string name="settings_open_supported_links_title">Mở liên kết được hỗ trợ</string>
     <string name="settings_updates_title">Cập nhật</string>
     <string name="settings_updates_available_description">Đã có bản cập nhật Metrolist mới</string>
-    <string name="settings_about_title">Giới thiệu Metrolist</string>
+    <string name="settings_about_title">Giới thiệu Metrolist Bridge</string>
     <string name="devtools_render_backend">Nền tảng kết xuất</string>
     <string name="devtools_render_backend_description">Thay đổi có hiệu lực sau khi khởi động lại. Ghi đè API kết xuất của môi trường và JVM được ưu tiên. Skiko có thể chuyển sang phương án khác nếu nền tảng đã chọn không khởi tạo được.</string>
     <string name="devtools_render_backend_auto">Tự động</string>
@@ -1794,7 +1794,7 @@
     <string name="menu_keyboard_shortcuts">Phím tắt</string>
     <string name="menu_application_logs">Nhật ký ứng dụng</string>
     <string name="menu_report_issue">Báo cáo sự cố…</string>
-    <string name="menu_about_metrolist">Giới thiệu Metrolist</string>
+    <string name="menu_about_metrolist">Giới thiệu Metrolist Bridge</string>
     <string name="menu_song">Bài hát</string>
     <string name="menu_stop">Dừng</string>
     <string name="menu_go_to_current_song">Đến bài hát hiện tại</string>
@@ -2752,8 +2752,10 @@
     <string name="bridge_tv_crossfade_only">TV này có nguồn lực hạn chế. Crossfade có sẵn để phát lại tại địa phương. Một điện thoại tương thích có thể xử lý AutoMix khi đúc.</string>
     <string name="bridge_tv_light_mix">TV này sử dụng phát hiện nhịp nhẹ. Một điện thoại nhanh hơn có thể trộn âm thanh khi đúc.</string>
     <string name="bridge_link_tv">Kết nối điện thoại của bạn</string>
+    <string name="bridge_receive_phone">Chuyển từ điện thoại cũ</string>
+    <string name="bridge_phone_scan_steps">Mở Metrolist lên điện thoại. Đi đến Thiết bị và chọn Scan mã QR. Gửi một bản sao.</string>
     <string name="bridge_link_camera">Mở Metrolist lên điện thoại. Đi đến Thiết bị và chọn Scan mã QR.</string>
-    <string name="bridge_link_method">Kết nối TV hoặc máy tính</string>
+    <string name="bridge_link_method">Mã QR, kết hợp và chuyển giao hồ sơ</string>
     <string name="bridge_link_details">Quét mã trên màn hình. Bạn có thể sao chép hồ sơ của mình sau khi liên kết.</string>
     <string name="bridge_link_direct">Liên kết %1$s?</string>
     <string name="bridge_link_trust">Thiết bị này sẽ có thể bắt đầu phát lại và điều khiển âm nhạc mà không cần mã hóa khác. Chỉ cần kết nối các thiết bị mà bạn tin tưởng.</string>

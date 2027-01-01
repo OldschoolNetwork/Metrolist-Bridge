@@ -847,8 +847,10 @@
     <string name="bridge_tv_crossfade_only">See teler on piiratud ressurssidega. Crossfade on saadaval kohaliku mängimiseks. Kompatibiline telefon võib kaastamisel töödelda AutoMix'i.</string>
     <string name="bridge_tv_light_mix">See televiisor kasutab kerge löögi tuvastamist. Raskem telefon võib kaastamisel müra segada.</string>
     <string name="bridge_link_tv">Lülita oma telefon</string>
+    <string name="bridge_receive_phone">Teisalda vanast telefonist</string>
+    <string name="bridge_phone_scan_steps">Avatage telefoni. Mine seadmete juurde ja vali QR-koodi skanneerimine. Saada koopia.</string>
     <string name="bridge_link_camera">Avatage telefoni. Mine seadmete juurde ja vali QR-koodi skanneerimine.</string>
-    <string name="bridge_link_method">Seadke teler või arvuti</string>
+    <string name="bridge_link_method">QR-kood, paarimine ja profiilide edastamine</string>
     <string name="bridge_link_details">Skanna koodi ekraanil. Võite oma profiili pärast sidet kopeerida.</string>
     <string name="bridge_link_direct">Liin %1$s?</string>
     <string name="bridge_link_trust">See seadme saab mängida ja kontrollida muusikat ilma teise koodiga. Ainult ühendada seadmeid, mida usaldate.</string>

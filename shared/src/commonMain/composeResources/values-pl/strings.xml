@@ -312,7 +312,7 @@
     <string name="settings_open_supported_links_title">Otwieranie obsługiwanych linków</string>
     <string name="settings_updates_title">Aktualizacje</string>
     <string name="settings_updates_available_description">Aktualizacja Metrolist jest dostępna</string>
-    <string name="settings_about_title">O Metrolist</string>
+    <string name="settings_about_title">O Metrolist Bridge</string>
     <string name="settings_search_placeholder">Szukaj w ustawieniach</string>
     <string name="settings_search_no_results">Nie znaleziono ustawień</string>
     <string name="settings_search_no_results_desc">Brak wyników wyszukiwania dla %1$s</string>
@@ -1406,7 +1406,7 @@
     <string name="menu_keyboard_shortcuts">Skróty klawiaturowe</string>
     <string name="menu_application_logs">Dzienniki zdarzeń aplikacji</string>
     <string name="menu_report_issue">Zgłoś problem…</string>
-    <string name="menu_about_metrolist">O Metrolist</string>
+    <string name="menu_about_metrolist">O Metrolist Bridge</string>
     <string name="menu_song">Utwór</string>
     <string name="menu_stop">Stop</string>
     <string name="menu_go_to_current_song">Przejdź do bieżącego utworu</string>
@@ -2796,8 +2796,10 @@
     <string name="bridge_tv_crossfade_only">Ten telewizor ma ograniczone zasoby. Crossfade jest dostępny do odtwarzania lokalnego. Kompatybilny telefon może przetwarzać AutoMix podczas castingu.</string>
     <string name="bridge_tv_light_mix">Ten telewizor wykorzystuje lekkie wykrywanie uderzeń. Szybszy telefon może mieszać dźwięk podczas odbioru.</string>
     <string name="bridge_link_tv">Podłącz telefon</string>
+    <string name="bridge_receive_phone">Przenieś ze starego telefonu</string>
+    <string name="bridge_phone_scan_steps">Otwórz Metrolist na telefonie. Przejdź do Urządzenia i wybierz Skanowanie kodu QR. Wyślij kopię.</string>
     <string name="bridge_link_camera">Otwórz Metrolist na telefonie. Przejdź do Urządzenia i wybierz Skanowanie kodu QR.</string>
-    <string name="bridge_link_method">Włącz telewizor lub komputer</string>
+    <string name="bridge_link_method">Kod QR, połączenie i transfer profilu</string>
     <string name="bridge_link_details">Skanować kod na ekranie. Możesz skopiować profil po połączeniu.</string>
     <string name="bridge_link_direct">Połączenie %1$s?</string>
     <string name="bridge_link_trust">To urządzenie będzie w stanie uruchomić odtwarzanie i sterować muzyką bez innego kodu. Tylko urządzenia łączące, którym ufacie.</string>

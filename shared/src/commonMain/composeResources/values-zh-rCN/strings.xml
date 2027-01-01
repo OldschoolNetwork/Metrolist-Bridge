@@ -266,7 +266,7 @@
     <string name="settings_open_supported_links_title">打开支持的链接</string>
     <string name="settings_updates_title">更新</string>
     <string name="settings_updates_available_description">有新的 Metrolist 更新可用</string>
-    <string name="settings_about_title">关于 Metrolist</string>
+    <string name="settings_about_title">关于 Metrolist Bridge</string>
     <string name="settings_search_placeholder">搜索设置</string>
     <string name="settings_search_no_results">未找到设置</string>
     <string name="settings_search_no_results_desc">%1$s 没有匹配项</string>
@@ -1504,8 +1504,10 @@
     <string name="bridge_tv_crossfade_only">这个电视资源有限. 现在可以在当地播放. 兼容的手机可以在 ⁇ 造过程中处理AutoMix.</string>
     <string name="bridge_tv_light_mix">这个电视使用轻量级的节拍检测. 快速的手机可以在播放时混合音频.</string>
     <string name="bridge_link_tv">连接你的手机</string>
+    <string name="bridge_receive_phone">从旧手机迁移</string>
+    <string name="bridge_phone_scan_steps">在你的手机上打开Metrolist. 进入设备,然后选择扫描QR码. 发送一个副本.</string>
     <string name="bridge_link_camera">在你的手机上打开Metrolist. 进入设备,然后选择扫描QR码.</string>
-    <string name="bridge_link_method">连接电视或计算机</string>
+    <string name="bridge_link_method">QR码,配对和配置文件转移</string>
     <string name="bridge_link_details">在它的屏幕上扫描代码. 在链接后,你可以复制你的个人资料.</string>
     <string name="bridge_link_direct">连接%1$s号?</string>
     <string name="bridge_link_trust">这种设备将能够在没有其他代码的情况下启动播放和控制音乐. 只有你信任的连接设备.</string>

@@ -538,6 +538,8 @@ fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
             null else ({ com.metrolist.android.ui.TvInstallerCard() }),
         onTransfer = manager.remote::transferTo,
         bridgeProfile = { LinkHero() },
+        receivePhoneProfile = if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))
+            null else ({ com.metrolist.android.ui.PhoneTransferButton() }),
         advancedProfile = { BridgeLinkButton() },
         state = manager.state,
         playbackState = manager.remote.state,

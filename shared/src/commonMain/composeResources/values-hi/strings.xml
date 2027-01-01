@@ -296,7 +296,7 @@
     <string name="settings_open_supported_links_title">समर्थित लिंक खोलें</string>
     <string name="settings_updates_title">अपडेट्स</string>
     <string name="settings_updates_available_description">नई Metrolist अपडेट उपलब्ध है</string>
-    <string name="settings_about_title">Metrolist के बारे में</string>
+    <string name="settings_about_title">Metrolist Bridge के बारे में</string>
     <string name="settings_search_placeholder">सर्च सेटिंग्स</string>
     <string name="settings_search_no_results">कोई सेटिंग्स नहीं मिलीं</string>
     <string name="settings_search_no_results_desc">%1$s के लिए कोई मिलान नहीं</string>
@@ -1489,8 +1489,10 @@
     <string name="bridge_tv_crossfade_only">इस टीवी के पास सीमित संसाधन हैं। क्रॉसफेड स्थानीय प्लेबैक के लिए उपलब्ध है। एक संगत फोन कास्टिंग के दौरान ऑटोमिक्स को संसाधित कर सकता है।</string>
     <string name="bridge_tv_light_mix">इस टीवी में हल्के धड़कन का पता लगाने का उपयोग किया जाता है। एक तेज फोन कास्टिंग के दौरान ऑडियो मिश्रण कर सकता है।</string>
     <string name="bridge_link_tv">अपना फ़ोन कनेक्ट करें</string>
+    <string name="bridge_receive_phone">पुराने फ़ोन से ट्रांसफ़र करें</string>
+    <string name="bridge_phone_scan_steps">अपने फोन पर मेट्रोलिस्ट खोलें. डिवाइस पर जाएं और QR कोड स्कैन करें चुनें। एक प्रति भेजें.</string>
     <string name="bridge_link_camera">अपने फोन पर मेट्रोलिस्ट खोलें. डिवाइस पर जाएं और QR कोड स्कैन करें चुनें।</string>
-    <string name="bridge_link_method">टीवी या कंप्यूटर को कनेक्ट करें</string>
+    <string name="bridge_link_method">क्यूआर कोड, जोड़ी और प्रोफ़ाइल ट्रांसफर</string>
     <string name="bridge_link_details">उसके स्क्रीन पर कोड स्कैन. लिंक करने के बाद आप अपनी प्रोफ़ाइल को कॉपी कर सकते हैं।</string>
     <string name="bridge_link_direct">लिंक %1$s?</string>
     <string name="bridge_link_trust">यह डिवाइस प्लेबैक शुरू कर सकता है और बिना किसी अन्य कोड के संगीत को नियंत्रित कर सकता है। केवल कनेक्ट डिवाइस आप भरोसा करते हैं.</string>

@@ -647,8 +647,10 @@
     <string name="bridge_tv_crossfade_only">ਇਸ ਟੀਵੀ ਦੇ ਸੀਮਤ ਸਰੋਤ ਹਨ। ਕ੍ਰਾਸਫੇਡ ਸਥਾਨਕ ਪਲੇਅਬੈਕ ਲਈ ਉਪਲਬਧ ਹੈ। ਇੱਕ ਅਨੁਕੂਲ ਫੋਨ ਕਾਸਟਿੰਗ ਦੌਰਾਨ ਆਟੋਮਿਕਸ ਨੂੰ ਪ੍ਰੋਸੈਸ ਕਰ ਸਕਦਾ ਹੈ।</string>
     <string name="bridge_tv_light_mix">ਇਹ ਟੀਵੀ ਹਲਕੇ ਭਾਰ ਦੀ ਧੜਕਣ ਖੋਜ ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ। ਇੱਕ ਤੇਜ਼ ਫੋਨ ਕਾਸਟਿੰਗ ਦੌਰਾਨ ਆਡੀਓ ਨੂੰ ਮਿਲਾ ਸਕਦਾ ਹੈ।</string>
     <string name="bridge_link_tv">ਆਪਣਾ ਫੋਨ ਜੋੜੋ</string>
+    <string name="bridge_receive_phone">ਪੁਰਾਣੇ ਫ਼ੋਨ ਤੋਂ ਟ੍ਰਾਂਸਫ਼ਰ ਕਰੋ</string>
+    <string name="bridge_phone_scan_steps">ਆਪਣੇ ਫੋਨ 'ਤੇ ਮੈਟਰੋਲਿਸਟ ਖੋਲ੍ਹੋ. ਡਿਵਾਈਸਾਂ 'ਤੇ ਜਾਓ ਅਤੇ QR ਕੋਡ ਸਕੈਨ ਕਰੋ ਚੁਣੋ। ਇੱਕ ਕਾਪੀ ਭੇਜੋ.</string>
     <string name="bridge_link_camera">ਆਪਣੇ ਫੋਨ 'ਤੇ ਮੈਟਰੋਲਿਸਟ ਖੋਲ੍ਹੋ. ਡਿਵਾਈਸਾਂ 'ਤੇ ਜਾਓ ਅਤੇ QR ਕੋਡ ਸਕੈਨ ਕਰੋ ਚੁਣੋ।</string>
-    <string name="bridge_link_method">ਇੱਕ ਟੀਵੀ ਜਾਂ ਕੰਪਿਊਟਰ ਨੂੰ ਜੋੜੋ</string>
+    <string name="bridge_link_method">QR ਕੋਡ, ਜੋੜ ਅਤੇ ਪ੍ਰੋਫਾਈਲ ਟ੍ਰਾਂਸਫਰ</string>
     <string name="bridge_link_details">ਇਸ ਦੇ ਸਕ੍ਰੀਨ 'ਤੇ ਕੋਡ ਨੂੰ ਸਕੈਨ ਕਰੋ. ਤੁਸੀਂ ਲਿੰਕਿੰਗ ਤੋਂ ਬਾਅਦ ਆਪਣੀ ਪ੍ਰੋਫਾਈਲ ਦੀ ਨਕਲ ਕਰ ਸਕਦੇ ਹੋ।</string>
     <string name="bridge_link_direct">ਲਿੰਕ %1$s?</string>
     <string name="bridge_link_trust">ਇਹ ਉਪਕਰਣ ਬਿਨਾਂ ਕਿਸੇ ਹੋਰ ਕੋਡ ਦੇ ਪਲੇਅਬੈਕ ਸ਼ੁਰੂ ਕਰਨ ਅਤੇ ਸੰਗੀਤ ਨੂੰ ਨਿਯੰਤਰਿਤ ਕਰਨ ਦੇ ਯੋਗ ਹੋਵੇਗਾ। ਸਿਰਫ ਕਨੈਕਸ਼ਨ ਉਪਕਰਣ ਜਿਨ੍ਹਾਂ 'ਤੇ ਤੁਸੀਂ ਭਰੋਸਾ ਕਰਦੇ ਹੋ.</string>

@@ -34,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.about
+import com.metrolist.shared.generated.resources.settings_about_title
 import com.metrolist.shared.generated.resources.brand_discord
 import com.metrolist.shared.generated.resources.brand_github
 import com.metrolist.shared.generated.resources.brand_telegram
@@ -69,7 +69,7 @@ import org.jetbrains.compose.resources.stringResource as sharedStringResource
 @Composable
 fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
-        title = sharedStringResource(Res.string.about),
+        title = sharedStringResource(Res.string.settings_about_title),
         creatorSection = sharedStringResource(Res.string.credits_creator_section),
         leadsSection = sharedStringResource(Res.string.credits_leads_section),
         collaborators = sharedStringResource(Res.string.credits_collaborators_section),

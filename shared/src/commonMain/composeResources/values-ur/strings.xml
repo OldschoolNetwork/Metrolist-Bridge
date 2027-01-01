@@ -573,8 +573,10 @@
     <string name="bridge_tv_crossfade_only">اس ٹی وی کے پاس محدود وسائل ہیں۔ Crossfade مقامی پلے بیک کے لئے دستیاب ہے. ایک ہم آہنگ فون کاسٹنگ کے دوران AutoMix پروسیسنگ کر سکتے ہیں.</string>
     <string name="bridge_tv_light_mix">یہ ٹی وی ہلکا پھلکا دھڑکن کا پتہ لگانے کا استعمال کرتا ہے. ایک تیز رفتار فون کاسٹنگ کے دوران آڈیو مکس کر سکتا ہے.</string>
     <string name="bridge_link_tv">اپنے فون کو مربوط کریں</string>
+    <string name="bridge_receive_phone">پرانے فون سے منتقل کریں</string>
+    <string name="bridge_phone_scan_steps">اپنے فون پر میٹرولسٹ کھولیں. ڈیوائسز پر جائیں اور QR کوڈ اسکین کریں کا انتخاب کریں۔ ایک کاپی بھیجیں.</string>
     <string name="bridge_link_camera">اپنے فون پر میٹرولسٹ کھولیں. ڈیوائسز پر جائیں اور QR کوڈ اسکین کریں کا انتخاب کریں۔</string>
-    <string name="bridge_link_method">ٹی وی یا کمپیوٹر کو جوڑیں</string>
+    <string name="bridge_link_method">QR کوڈ، جوڑ اور پروفائل ٹرانسفر</string>
     <string name="bridge_link_details">اسکرین پر کوڈ اسکین. آپ لنک کرنے کے بعد آپ کی پروفائل کاپی کر سکتے ہیں.</string>
     <string name="bridge_link_direct">لنک %1$s؟</string>
     <string name="bridge_link_trust">یہ آلہ بغیر کسی دوسرے کوڈ کے پلے بیک اور موسیقی کو کنٹرول کرنے کے قابل ہو جائے گا. صرف ان آلات کو جوڑیں جن پر آپ اعتماد کرتے ہیں۔</string>

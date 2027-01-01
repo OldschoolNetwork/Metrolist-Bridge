@@ -296,7 +296,7 @@
     <string name="settings_open_supported_links_title">समर्थित लिन्कहरू खोल्नुहोस्</string>
     <string name="settings_updates_title">अपडेटहरू</string>
     <string name="settings_updates_available_description">नयाँ Metrolist अपडेट उपलब्ध छ</string>
-    <string name="settings_about_title">Metrolist बारेमा</string>
+    <string name="settings_about_title">Metrolist Bridge बारेमा</string>
     <string name="settings_search_placeholder">सेटिङ्स खोज्नुहोस्</string>
     <string name="settings_search_no_results">कुनै सेटिङहरू भेटिएन</string>
     <string name="settings_search_no_results_desc">%1$sको लागि कुनै मिलान भेटिएन</string>
@@ -1443,8 +1443,10 @@
     <string name="bridge_tv_crossfade_only">यस टेलिभिजनको स्रोत साधन सीमित छ। क्रसफेड स्थानीय प्लेब्याकको लागि उपलब्ध छ। एक उपयुक्त फोनले कास्टिंगको क्रममा AutoMix प्रक्रिया गर्न सक्छ।</string>
     <string name="bridge_tv_light_mix">यो टेलिभिजनले हल्का ब्याट डिटेक्शन प्रयोग गर्दछ। एक छिटो फोनले कास्टिङ गर्दा अडियो मिश्रण गर्न सक्छ।</string>
     <string name="bridge_link_tv">आफ्नो फोन जडान गर्नुहोस्</string>
+    <string name="bridge_receive_phone">पुरानो फोनबाट स्थानान्तरण गर्नुहोस्</string>
+    <string name="bridge_phone_scan_steps">तपाईंको फोनमा मेट्रोलिस्ट खोल्नुहोस्। उपकरणहरूमा जानुहोस् र QR कोड स्क्यान गर्नुहोस्। प्रतिलिपि पठाउनुहोस्.</string>
     <string name="bridge_link_camera">तपाईंको फोनमा मेट्रोलिस्ट खोल्नुहोस्। उपकरणहरूमा जानुहोस् र QR कोड स्क्यान गर्नुहोस्।</string>
-    <string name="bridge_link_method">टिभी वा कम्प्युटर जडान गर्नुहोस्</string>
+    <string name="bridge_link_method">QR कोड, जोडी र प्रोफाइल स्थानान्तरण</string>
     <string name="bridge_link_details">यसको स्क्रिनमा कोड स्क्यान गर्नुहोस्। लिंक गरेपछि तपाईँ आफ्नो प्रोफाइल प्रतिलिपि गर्न सक्नुहुन्छ।</string>
     <string name="bridge_link_direct">लिंक %1$s?</string>
     <string name="bridge_link_trust">यो यन्त्रले प्लेब्याक सुरु गर्न र कुनै अन्य कोड बिना संगीत नियन्त्रण गर्न सक्षम हुनेछ। केवल जडान उपकरणहरू जुन तपाईं विश्वास गर्नुहुन्छ।</string>

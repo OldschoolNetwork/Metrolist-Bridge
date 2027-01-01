@@ -304,7 +304,7 @@
     <string name="settings_open_supported_links_title">Deschide linkurile acceptate</string>
     <string name="settings_updates_title">Actualizări</string>
     <string name="settings_updates_available_description">Este disponibilă o nouă actualizare pentru Metrolist</string>
-    <string name="settings_about_title">Despre Metrolist</string>
+    <string name="settings_about_title">Despre Metrolist Bridge</string>
     <string name="settings_search_placeholder">Caută prin setări</string>
     <string name="settings_search_no_results">Nicio setare găsită</string>
     <string name="settings_search_no_results_desc">Nicio potrivire pentru %1$s</string>
@@ -1366,7 +1366,7 @@
     <string name="menu_keyboard_shortcuts">Comenzi rapide la tastatură</string>
     <string name="menu_application_logs">Jurnalele aplicației</string>
     <string name="menu_report_issue">Raportează o problemă…</string>
-    <string name="menu_about_metrolist">Despre Metrolist</string>
+    <string name="menu_about_metrolist">Despre Metrolist Bridge</string>
     <string name="menu_song">Melodie</string>
     <string name="menu_stop">Oprire</string>
     <string name="menu_go_to_current_song">Mergi la melodia curentă</string>
@@ -3044,8 +3044,10 @@
     <string name="bridge_tv_crossfade_only">Acest televizor are resurse limitate. Crossfade este disponibil pentru reproducere locală. Un telefon compatibil poate procesa AutoMix în timpul casting-ului.</string>
     <string name="bridge_tv_light_mix">Acest televizor utilizează detectarea ritmului uşor. Un telefon mai rapid poate amesteca audio-ul în timpul casting-ului.</string>
     <string name="bridge_link_tv">Conectează telefonul</string>
+    <string name="bridge_receive_phone">Transferă de pe telefonul vechi</string>
+    <string name="bridge_phone_scan_steps">Deschide Metrolist pe telefon. Du-te la Dispozitive și alege Scanarea codului QR. Trimite o copie.</string>
     <string name="bridge_link_camera">Deschide Metrolist pe telefon. Du-te la Dispozitive și alege Scanarea codului QR.</string>
-    <string name="bridge_link_method">Conectaţi un televizor sau un calculator</string>
+    <string name="bridge_link_method">Codul QR, asocierea și transferul de profil</string>
     <string name="bridge_link_details">Scană codul pe ecran. Poţi să-ţi copiezi profilul după legătura.</string>
     <string name="bridge_link_direct">Linkul %1$s?</string>
     <string name="bridge_link_trust">Acest dispozitiv va putea să înceapă reproducerea și să controleze muzica fără alt cod. Doar conectează dispozitivele în care ai încredere.</string>

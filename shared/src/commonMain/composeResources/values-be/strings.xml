@@ -658,8 +658,10 @@
     <string name="bridge_tv_crossfade_only">Гэты тэлевізар мае абмежаваныя рэсурсы. Crossfade даступны для мясцовай прайгравання. Сумяшчальны тэлефон можа апрацоўваць AutoMix пры каштуванні.</string>
     <string name="bridge_tv_light_mix">Гэты тэлевізар выкарыстоўвае лёгкае выяўленне тэмпаў. Хутчэйшы тэлефон можа змяшаць аўдыё пры касце.</string>
     <string name="bridge_link_tv">Злучыце свой тэлефон</string>
+    <string name="bridge_receive_phone">Перанесці са старога тэлефона</string>
+    <string name="bridge_phone_scan_steps">Адкрыць метроліст на тэлефоне. Перайсці да прылад і выбраць сканаваць QR-код. Пашліце копію.</string>
     <string name="bridge_link_camera">Адкрыць метроліст на тэлефоне. Перайсці да прылад і выбраць сканаваць QR-код.</string>
-    <string name="bridge_link_method">Злучыце тэлевізар або кампутар</string>
+    <string name="bridge_link_method">QR-код, пары і перадача профіляў</string>
     <string name="bridge_link_details">Сканаваць код на экране. Вы можаце скапіяваць свой профіль пасля злучэння.</string>
     <string name="bridge_link_direct">Звязка %1$s?</string>
     <string name="bridge_link_trust">Гэта прылада будзе ў стане пачаць прайграванне і кіраваць музыкай без іншага кода. Толькі злучыць прылады, якім вы давяраеце.</string>

@@ -744,8 +744,10 @@
     <string name="bridge_tv_crossfade_only">Αυτή η τηλεόραση έχει περιορισμένους πόρους. Το Crossfade είναι διαθέσιμο για τοπική αναπαραγωγή. Ένα συμβατό τηλέφωνο μπορεί να επεξεργαστεί το AutoMix κατά την εκτέλεση.</string>
     <string name="bridge_tv_light_mix">Αυτή η τηλεόραση χρησιμοποιεί ελαφρύ ανίχνευση ρυθμών. Ένα ταχύτερο τηλέφωνο μπορεί να ανακαλέσει το ήχο κατά την εκτέλεση.</string>
     <string name="bridge_link_tv">Συνδέστε το τηλέφωνό σας</string>
+    <string name="bridge_receive_phone">Μεταφορά από παλιό τηλέφωνο</string>
+    <string name="bridge_phone_scan_steps">Ανοίξτε τον Μητροπολίτη στο τηλέφωνό σας. Πηγαίνετε στο Εργαλεία και επιλέξτε Scan QR code. Στείλε αντίγραφο.</string>
     <string name="bridge_link_camera">Ανοίξτε τον Μητροπολίτη στο τηλέφωνό σας. Πηγαίνετε στο Εργαλεία και επιλέξτε Scan QR code.</string>
-    <string name="bridge_link_method">Συνδέστε τηλεόραση ή υπολογιστή</string>
+    <string name="bridge_link_method">Κώδικας QR, ζευγάρι και μεταφορά προφίλ</string>
     <string name="bridge_link_details">Σκάρισε τον κώδικα στην οθόνη του. Μπορείτε να αντιγράψετε το προφίλ σας μετά την σύνδεση.</string>
     <string name="bridge_link_direct">Δίκτυο %1$s;</string>
     <string name="bridge_link_trust">Αυτή η συσκευή θα είναι σε θέση να ξεκινήσει την αναπαραγωγή και να ελέγξει τη μουσική χωρίς άλλο κώδικα. Μόνο τις συσκευές σύνδεσης που εμπιστεύεσαι.</string>

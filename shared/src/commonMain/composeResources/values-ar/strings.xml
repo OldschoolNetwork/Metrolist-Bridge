@@ -890,8 +890,10 @@
     <string name="bridge_tv_crossfade_only">هذا التلفزيون لديه موارد محدودة. كروسفيد متاح للتشغيل المحلي. الهاتف المتوافق يمكنه معالجة AutoMix أثناء التصوير.</string>
     <string name="bridge_tv_light_mix">هذا التلفاز يستخدم كشف النبضات خفيف الوزن. الهاتف الأسرع يمكن أن يخلط الصوت أثناء الإلقاء.</string>
     <string name="bridge_link_tv">قم بتوصيل هاتفك</string>
+    <string name="bridge_receive_phone">نقل من الهاتف القديم</string>
+    <string name="bridge_phone_scan_steps">افتح المتروليس على هاتفك إذهب إلى الأجهزة و اختر مسح رمز QR. أرسل نسخة.</string>
     <string name="bridge_link_camera">افتح المتروليس على هاتفك إذهب إلى الأجهزة و اختر مسح رمز QR.</string>
-    <string name="bridge_link_method">ربط التلفاز أو الكمبيوتر</string>
+    <string name="bridge_link_method">رمز QR، إزواج ونقل الملفات الشخصية</string>
     <string name="bridge_link_details">فحص الرمز على شاشته يمكنك نسخ ملفك الشخصي بعد الرابط</string>
     <string name="bridge_link_direct">الرابط %1$s؟</string>
     <string name="bridge_link_trust">هذا الجهاز سيكون قادراً على بدء تشغيل الموسيقى و التحكم بها دون كود آخر فقط أجهزة الربط التي تثق بها</string>

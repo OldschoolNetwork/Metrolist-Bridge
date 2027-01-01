@@ -287,7 +287,7 @@
     <string name="settings_open_supported_links_title">Buksan ang mga supported na link</string>
     <string name="settings_updates_title">Mga update</string>
     <string name="settings_updates_available_description">May bagong update para sa Metrolist</string>
-    <string name="settings_about_title">Tungkol sa Metrolist</string>
+    <string name="settings_about_title">Tungkol sa Metrolist Bridge</string>
     <string name="settings_search_placeholder">Maghanap sa settings</string>
     <string name="settings_search_no_results">Walang nakitang settings</string>
     <string name="settings_search_no_results_desc">Walang tugma para sa %1$s</string>
@@ -1330,7 +1330,7 @@
     <string name="menu_miniplayer">Miniplayer</string>
     <string name="menu_application_logs">Logs ng aplikasyon</string>
     <string name="menu_report_issue">Mag-report ng problema…</string>
-    <string name="menu_about_metrolist">Tungkol sa Metrolist</string>
+    <string name="menu_about_metrolist">Tungkol sa Metrolist Bridge</string>
     <string name="menu_song">Kanta</string>
     <string name="menu_stop">Hinto</string>
     <string name="menu_go_to_current_song">Pumunta sa kasalukuyang kanta</string>
@@ -2207,8 +2207,10 @@
     <string name="bridge_tv_crossfade_only">Ang TV na ito ay may limitadong mga mapagkukunan. Ang Crossfade ay magagamit para sa lokal na pag-play. Ang isang nakikipag-ugnay na telepono ay maaaring magproseso ng AutoMix kapag casting.</string>
     <string name="bridge_tv_light_mix">Ang TV na ito ay gumagamit ng lightweight beat detection. Ang isang mas mabilis na telepono ay maaaring i-mix ang audio kapag nag-cast.</string>
     <string name="bridge_link_tv">I-connect ang iyong telepono</string>
+    <string name="bridge_receive_phone">Ilipat mula sa lumang telepono</string>
+    <string name="bridge_phone_scan_steps">Buksan ang Metrolist sa iyong telepono. Pumunta sa Mga Disposisyon at piliin ang Scan QR code. Ipadala ang isang kopya.</string>
     <string name="bridge_link_camera">Buksan ang Metrolist sa iyong telepono. Pumunta sa Mga Disposisyon at piliin ang Scan QR code.</string>
-    <string name="bridge_link_method">I-link ang isang TV o computer</string>
+    <string name="bridge_link_method">QR code, pag-pair at paglipat ng profile</string>
     <string name="bridge_link_details">I-scan ang code sa screen nito. Maaari mong kopyahin ang iyong profile pagkatapos ng pag-link.</string>
     <string name="bridge_link_direct">Link %1$s?</string>
     <string name="bridge_link_trust">Ang aparato na ito ay maaaring magsimula ng pag-playback at kontrol ng musika nang walang ibang code. Ang mga aparato lamang ng pag-link na pinagkakatiwalaan mo.</string>

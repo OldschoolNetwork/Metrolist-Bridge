@@ -513,8 +513,10 @@
     <string name="bridge_tv_crossfade_only">Šis televizorius turi ribotus išteklius. "Crossfade" yra prieinama vietiniam atsinaujinimui. Kompatibilus telefonas gali apdoroti "AutoMix" išmetavimą.</string>
     <string name="bridge_tv_light_mix">Šis televizorius naudoja lengvą svorio signalą. Greitesnis telefonas gali maišyti garsą, kai išmeta.</string>
     <string name="bridge_link_tv">Prisijunk telefoną</string>
+    <string name="bridge_receive_phone">Perkelti iš senojo telefono</string>
+    <string name="bridge_phone_scan_steps">Atidarykite "Metrolist" telefonu. Eikite į Įrankius ir pasirinkite "Scan" QR kodą. Siųskite kopiją.</string>
     <string name="bridge_link_camera">Atidarykite "Metrolist" telefonu. Eikite į Įrankius ir pasirinkite "Scan" QR kodą.</string>
-    <string name="bridge_link_method">Prijungkite televizorių ar kompiuterį</string>
+    <string name="bridge_link_method">QR kodas, poravimas ir profilo perdavimas</string>
     <string name="bridge_link_details">Skaniruokite kodą ekrane. Galite kopijuoti savo profilį po susisiekimo.</string>
     <string name="bridge_link_direct">%1$s ryšys?</string>
     <string name="bridge_link_trust">Šis prietaisas galės paleisti įrašą ir valdyti muziką be kito kodo. Tik susieti įrenginius, kuriais pasitikite.</string>

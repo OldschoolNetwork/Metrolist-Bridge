@@ -296,7 +296,7 @@
     <string name="settings_open_supported_links_title">Avaa tuetut linkit</string>
     <string name="settings_updates_title">Päivitykset</string>
     <string name="settings_updates_available_description">Uusi päivitys on saatavilla</string>
-    <string name="settings_about_title">Tietoja Metrolististä</string>
+    <string name="settings_about_title">Tietoja Metrolist Bridgeistä</string>
     <string name="settings_search_placeholder">Hae asetuksista</string>
     <string name="settings_search_no_results">Asetuksia ei löytynyt</string>
     <string name="settings_search_no_results_desc">Haulla %1$s ei löytynyt mitään</string>
@@ -1384,7 +1384,7 @@
     <string name="menu_keyboard_shortcuts">Pikanäppäimet</string>
     <string name="menu_application_logs">Sovelluslokit</string>
     <string name="menu_report_issue">Ilmoita ongelmasta…</string>
-    <string name="menu_about_metrolist">Tietoja Metrolististä</string>
+    <string name="menu_about_metrolist">Tietoja Metrolist Bridgeistä</string>
     <string name="menu_song">Kappale</string>
     <string name="menu_stop">Pysäytä</string>
     <string name="menu_go_to_current_song">Siirry nykyiseen kappaleeseen</string>
@@ -2480,8 +2480,10 @@
     <string name="bridge_tv_crossfade_only">Televisio on rajallinen. Crossfade on saatavilla paikalliseen pelaamiseen. Yhteensopiva puhelin voi käsitellä AutoMixin castingissa.</string>
     <string name="bridge_tv_light_mix">Tämä TV käyttää kevyttä rytmin havaitsemista. Nopeampi puhelin voi sekoittaa äänen.</string>
     <string name="bridge_link_tv">Liity puhelinta</string>
+    <string name="bridge_receive_phone">Siirrä vanhasta puhelimesta</string>
+    <string name="bridge_phone_scan_steps">Avaa Metrolist puhelimessasi. Menkää laitteisiin ja valitse QR-koodi. Lähetä kopio.</string>
     <string name="bridge_link_camera">Avaa Metrolist puhelimessasi. Menkää laitteisiin ja valitse QR-koodi.</string>
-    <string name="bridge_link_method">Liitä televisio tai tietokone</string>
+    <string name="bridge_link_method">QR-koodi, pariintaminen ja profiilisiirto</string>
     <string name="bridge_link_details">Skannaa koodi sen näytöllä. Voit kopioida profiiliasi linkittämällä.</string>
     <string name="bridge_link_direct">Linkki %1$s?</string>
     <string name="bridge_link_trust">Tämä laite voi aloittaa soittamisen ja hallita musiikkia ilman muuta koodia. Vain luotettavia yhteyslaitteita.</string>

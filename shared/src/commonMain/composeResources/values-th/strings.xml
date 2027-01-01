@@ -743,8 +743,10 @@
     <string name="bridge_tv_crossfade_only">ทีวีนี้มีทรัพยากรจํากัด Crossfade มีให้เล่นในพื้นที่ โทรศัพท์ที่เข้ากันสามารถทํางาน AutoMix เมื่อ casting</string>
     <string name="bridge_tv_light_mix">ทีวีนี้ใช้การตรวจจับจังหวะเบา โทรศัพท์ที่เร็วที่สุด สามารถผสมเสียงได้</string>
     <string name="bridge_link_tv">เชื่อมโทรศัพท์ของคุณ</string>
+    <string name="bridge_receive_phone">โอนจากโทรศัพท์เครื่องเก่า</string>
+    <string name="bridge_phone_scan_steps">เปิด Metrolist บนโทรศัพท์ของคุณ ไปยัง Devices และเลือก Scan QR code ส่งสําเนา.</string>
     <string name="bridge_link_camera">เปิด Metrolist บนโทรศัพท์ของคุณ ไปยัง Devices และเลือก Scan QR code</string>
-    <string name="bridge_link_method">เชื่อมต่อทีวีหรือคอมพิวเตอร์</string>
+    <string name="bridge_link_method">รหัส QR การจับคู่ และการโอนโปรไฟล์</string>
     <string name="bridge_link_details">สแกนรหัสบนจอของมัน คุณสามารถเลียนโปรไฟล์ของคุณได้หลังจากเชื่อมต่อ</string>
     <string name="bridge_link_direct">ลิงค์ %1$s?</string>
     <string name="bridge_link_trust">อุปกรณ์นี้จะสามารถเริ่มเล่นและควบคุมดนตรีได้โดยไม่ต้องมีโค้ดอื่น เพียงเชื่อมต่ออุปกรณ์ที่คุณเชื่อใจ</string>

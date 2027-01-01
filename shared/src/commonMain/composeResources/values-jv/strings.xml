@@ -244,8 +244,10 @@
     <string name="bridge_tv_crossfade_only">TV iki duwé sumber daya sing sithik. Crossfade kasedhiya kanggo puter maneh lokal. Ponsel sing kompatibel bisa ngolah AutoMix nalika casting.</string>
     <string name="bridge_tv_light_mix">TV iki migunakaké deteksi denyut ringan. Ponsel sing luwih cepet bisa nyampur audio nalika casting.</string>
     <string name="bridge_link_tv">Sambungake telpon</string>
+    <string name="bridge_receive_phone">Pindhah saka telpon lawas</string>
+    <string name="bridge_phone_scan_steps">Bukak Metrolist ing telpon. Menyang piranti lan pilih Scan kode QR. Kirim salinan.</string>
     <string name="bridge_link_camera">Bukak Metrolist ing telpon. Menyang piranti lan pilih Scan kode QR.</string>
-    <string name="bridge_link_method">Sambungake TV utawa komputer</string>
+    <string name="bridge_link_method">Kode QR, pasangan lan transfer profil</string>
     <string name="bridge_link_details">Scan kode ing layar. Sampeyan bisa nyalin profil sawise ngubungake.</string>
     <string name="bridge_link_direct">Link %1$s?</string>
     <string name="bridge_link_trust">Piranti iki bakal bisa miwiti muter lan ngontrol musik tanpa kode liyane. Mung nyambung piranti sing dipercaya.</string>

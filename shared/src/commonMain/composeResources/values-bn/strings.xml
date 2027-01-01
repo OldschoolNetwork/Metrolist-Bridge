@@ -726,8 +726,10 @@
     <string name="bridge_tv_crossfade_only">এই টিভিতে সীমিত সম্পদ আছে। ক্রসফেড স্থানীয় প্লেব্যাকের জন্য উপলব্ধ। একটি সামঞ্জস্যপূর্ণ ফোন কাস্টিংয়ের সময় অটোমিক্স প্রক্রিয়া করতে পারে।</string>
     <string name="bridge_tv_light_mix">এই টিভি হালকা ব্যাট সনাক্তকরণ ব্যবহার করে। একটি দ্রুতগতির ফোন কস্টিংয়ের সময় অডিও মিশ্রিত করতে পারে।</string>
     <string name="bridge_link_tv">আপনার ফোন সংযোগ করুন</string>
+    <string name="bridge_receive_phone">পুরোনো ফোন থেকে স্থানান্তর করুন</string>
+    <string name="bridge_phone_scan_steps">মেট্রোলিস্ট খুলুন আপনার ফোনে। ডিভাইস এ যান এবং QR কোড স্ক্যান করুন নির্বাচন করুন। একটি অনুলিপি পাঠান.</string>
     <string name="bridge_link_camera">মেট্রোলিস্ট খুলুন আপনার ফোনে। ডিভাইস এ যান এবং QR কোড স্ক্যান করুন নির্বাচন করুন।</string>
-    <string name="bridge_link_method">একটি টিভি বা কম্পিউটার সংযুক্ত করুন</string>
+    <string name="bridge_link_method">QR কোড, জোড়া এবং প্রোফাইল ট্রান্সফার</string>
     <string name="bridge_link_details">তার স্ক্রিনে কোড স্ক্যান করুন। লিঙ্কিংয়ের পরে আপনি আপনার প্রোফাইল কপি করতে পারেন।</string>
     <string name="bridge_link_direct">লিঙ্ক %1$s?</string>
     <string name="bridge_link_trust">এই ডিভাইসটি অন্য কোড ছাড়াই প্লেব্যাক শুরু করতে এবং সঙ্গীত নিয়ন্ত্রণ করতে সক্ষম হবে। শুধুমাত্র লিঙ্ক ডিভাইস আপনি বিশ্বাস.</string>

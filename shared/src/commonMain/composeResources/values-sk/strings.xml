@@ -289,7 +289,7 @@
     <string name="settings_open_supported_links_title">Otvoriť podporované odkazy</string>
     <string name="settings_updates_title">Aktualizácie</string>
     <string name="settings_updates_available_description">K dispozícii je nová aktualizácia služby Metrolist</string>
-    <string name="settings_about_title">O Metrolist</string>
+    <string name="settings_about_title">O Metrolist Bridge</string>
     <string name="settings_search_placeholder">Hľadať v nastaveniach</string>
     <string name="settings_search_no_results">Nenašli sa žiadne nastavenia</string>
     <string name="settings_search_no_results_desc">Žiadne zhody pre %1$s</string>
@@ -1432,8 +1432,10 @@
     <string name="bridge_tv_crossfade_only">Táto televízia má obmedzené zdroje. Crossfade je k dispozícii pre miestne prehrávanie. Kompatibilný telefón môže spracovávať AutoMix pri výrobe.</string>
     <string name="bridge_tv_light_mix">Táto televízia používa ľahkú detekciu rytmu. Rýchlejší telefón dokáže pri rozptýlení zmiešať zvuk.</string>
     <string name="bridge_link_tv">Pripojte telefón</string>
+    <string name="bridge_receive_phone">Preniesť zo starého telefónu</string>
+    <string name="bridge_phone_scan_steps">Otvorte Metrolist na telefóne. Prejdite do položky Zariadenia a vyberte kód Scan QR. Pošlite kópiu.</string>
     <string name="bridge_link_camera">Otvorte Metrolist na telefóne. Prejdite do položky Zariadenia a vyberte kód Scan QR.</string>
-    <string name="bridge_link_method">Pripojte televízor alebo počítač</string>
+    <string name="bridge_link_method">QR kód, párovanie a prenos profilu</string>
     <string name="bridge_link_details">Skenovať kód na obrazovke. Môžete kopírovať svoj profil po prepojení.</string>
     <string name="bridge_link_direct">Spája %1$s?</string>
     <string name="bridge_link_trust">Toto zariadenie bude schopné spustiť prehrávanie a ovládať hudbu bez iného kódu. Len prepojenie zariadení, ktorým dôverujete.</string>

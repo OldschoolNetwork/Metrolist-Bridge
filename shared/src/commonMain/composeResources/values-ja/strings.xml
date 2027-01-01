@@ -843,8 +843,10 @@
     <string name="bridge_tv_crossfade_only">このテレビには資源が限られている. クロスフェードは地元の再生のために利用できます 互換性のある電話はキャスティング時に AutoMixを処理できます</string>
     <string name="bridge_tv_light_mix">このテレビは軽量ビート検出を使用しています. より速い電話はキャスティング時に音声を混ぜることができます</string>
     <string name="bridge_link_tv">電話を接続する</string>
+    <string name="bridge_receive_phone">以前のスマートフォンから移行</string>
+    <string name="bridge_phone_scan_steps">電話でメトロリストを開け デバイスに移動し,QRコードスキャンを選択します. コピーを送って.</string>
     <string name="bridge_link_camera">電話でメトロリストを開け デバイスに移動し,QRコードスキャンを選択します.</string>
-    <string name="bridge_link_method">テレビやコンピュータを接続する</string>
+    <string name="bridge_link_method">QRコード,ペアリング,プロフィール転送</string>
     <string name="bridge_link_details">画面にコードをスキャンする リンクした後にプロフィールをコピーできます</string>
     <string name="bridge_link_direct">%1$sのリンク?</string>
     <string name="bridge_link_trust">このデバイスは,他のコードなしで再生を開始し,音楽を制御することができます. 信頼するデバイスだけ リンクする</string>

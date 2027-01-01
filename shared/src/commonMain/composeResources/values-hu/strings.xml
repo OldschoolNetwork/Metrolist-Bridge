@@ -748,8 +748,10 @@
     <string name="bridge_tv_crossfade_only">Ez a TV korlátozott erőforrású. A Crossfade elérhető a helyi lejátszásra. Egy kompatibilis telefon feldolgozhatja az AutoMix-t a casting során.</string>
     <string name="bridge_tv_light_mix">Ez a tévé könnyű ütődetekciót használ. Egy gyorsabb telefon összekeverheti a hangot a casting során.</string>
     <string name="bridge_link_tv">Kapcsold össze a telefont!</string>
+    <string name="bridge_receive_phone">Átvitel a régi telefonról</string>
+    <string name="bridge_phone_scan_steps">Nyisd ki a metrolóst a telefonodra. Menjen a Felszerelésekhez és válassza ki a QR kódot. Küldj egy másolatot!.</string>
     <string name="bridge_link_camera">Nyisd ki a metrolóst a telefonodra. Menjen a Felszerelésekhez és válassza ki a QR kódot.</string>
-    <string name="bridge_link_method">Kapcsolja össze a televíziót vagy a számítógépet</string>
+    <string name="bridge_link_method">QR-kód, párosítás és profiltárolás</string>
     <string name="bridge_link_details">Ellenőrizd a kódot a képernyőn. A profilját a linkelés után másozhatja.</string>
     <string name="bridge_link_direct">%1$s-es kapcsolat?</string>
     <string name="bridge_link_trust">Ez a készülék képes lesz újraindítani és más kód nélkül vezérelni a zenét. Csak a megbízható eszközöket kapcsoljuk össze.</string>

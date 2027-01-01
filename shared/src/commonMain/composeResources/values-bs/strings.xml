@@ -679,8 +679,10 @@
     <string name="bridge_tv_crossfade_only">Ovaj TV ima ograničene resurse. Crossfade je dostupan za lokalnu reprodukciju. Kompatibilan telefon može da obrađuje AutoMix prilikom castinga.</string>
     <string name="bridge_tv_light_mix">Ovaj TV koristi lagan detekcija ritma. Brži telefon može mešati audio prilikom izdanja.</string>
     <string name="bridge_link_tv">Prikljuci telefon</string>
+    <string name="bridge_receive_phone">Prenesi sa starog telefona</string>
+    <string name="bridge_phone_scan_steps">Otvori Metrolist na telefon. Idi u uređaje i izaberi skeniranje QR koda. Pošalji kopiju.</string>
     <string name="bridge_link_camera">Otvori Metrolist na telefon. Idi u uređaje i izaberi skeniranje QR koda.</string>
-    <string name="bridge_link_method">Povezivanje TV-a ili računara</string>
+    <string name="bridge_link_method">QR kod, parenje i prenos profila</string>
     <string name="bridge_link_details">Skeniraj kod na njenom ekranu. Možete kopirati svoj profil nakon povezivanja.</string>
     <string name="bridge_link_direct">Povezivanje %1$s?</string>
     <string name="bridge_link_trust">Ovaj uređaj će moći da pokrene reprodukciju i kontrolu muzike bez drugog koda. Samo povezi uređaje kojima veruješ.</string>

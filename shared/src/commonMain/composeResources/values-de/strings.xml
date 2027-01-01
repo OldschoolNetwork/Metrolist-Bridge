@@ -296,7 +296,7 @@
     <string name="settings_open_supported_links_title">Öffne unterstützte Links</string>
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_available_description">Ein neues Metrolist-Update ist verfügbar</string>
-    <string name="settings_about_title">Über Metrolist</string>
+    <string name="settings_about_title">Über Metrolist Bridge</string>
     <string name="settings_search_placeholder">Einstellungen suchen</string>
     <string name="settings_search_no_results">Keine Einstellungen gefunden</string>
     <string name="settings_search_no_results_desc">Keine Ergebnisse für %1$s</string>
@@ -1331,7 +1331,7 @@
     <string name="menu_keyboard_shortcuts">Tastenkürzel</string>
     <string name="menu_application_logs">App-Protokolle</string>
     <string name="menu_report_issue">Ein Problem melden…</string>
-    <string name="menu_about_metrolist">Über Metrolist</string>
+    <string name="menu_about_metrolist">Über Metrolist Bridge</string>
     <string name="menu_song">Song</string>
     <string name="menu_stop">Stop</string>
     <string name="menu_go_to_current_song">Zum aktuellen Song</string>
@@ -2699,8 +2699,10 @@
     <string name="bridge_tv_crossfade_only">Dieser Fernseher hat begrenzte Ressourcen. Crossfade ist für lokale Wiedergabe verfügbar. Ein kompatibles Telefon kann AutoMix beim Casting verarbeiten.</string>
     <string name="bridge_tv_light_mix">Dieser Fernseher nutzt leichte Schlagdetektion. Ein schnelleres Telefon kann das Audio beim Casting mischen.</string>
     <string name="bridge_link_tv">Verbinden Sie Ihr Handy</string>
+    <string name="bridge_receive_phone">Vom alten Smartphone übertragen</string>
+    <string name="bridge_phone_scan_steps">Öffnen Sie Metrolist auf Ihrem Telefon. Gehen Sie zu Geräten und wählen Sie den QR-Code Scan. Schicken Sie eine Kopie.</string>
     <string name="bridge_link_camera">Öffnen Sie Metrolist auf Ihrem Telefon. Gehen Sie zu Geräten und wählen Sie den QR-Code Scan.</string>
-    <string name="bridge_link_method">Verbinden Sie einen Fernseher oder einen Computer</string>
+    <string name="bridge_link_method">QR-Code, Paarung und Profilübertragung</string>
     <string name="bridge_link_details">Scannen Sie den Code auf seinem Bildschirm. Sie können Ihr Profil nach dem Link kopieren.</string>
     <string name="bridge_link_direct">Link %1$s?</string>
     <string name="bridge_link_trust">Dieses Gerät wird in der Lage sein, die Wiedergabe zu starten und die Musik ohne einen anderen Code zu steuern. Nur Verbindungsgeräte, denen Sie vertrauen.</string>

@@ -11,7 +11,7 @@ An independent [Metrolist](https://github.com/MetrolistGroup/Metrolist) fork. Ch
 
 **[Android / TV · APK](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist.apk)** · **[TV · ARM 32-bit](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist-Bridge-TV-arm32.apk)** · **[Windows x64 · EXE](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest)** · [GitHub Releases](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases)
 
-**[Bridge 22](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.22)** · Switch servers without manually disconnecting on Android and TV. Bridge remembers server latency and the last successful speed test.
+**[Bridge 23](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.23)** · Move your profile between Android phones by QR code during setup or later in Devices.
 
 Bridge has its own Android package and update channel. On Windows, choose the installer ending in `.exe` under release assets. Use the ARM32 APK for a TV with 32-bit ARM.
 
@@ -22,7 +22,7 @@ Bridge has its own Android package and update channel. On Windows, choose the in
 | My Wave | Yes | Yes | Yes |
 | AutoMix | Yes | Hardware dependent | Yes |
 | Playback controls | Touch | Remote | Mouse and keyboard |
-| Device linking | Scan QR | Display QR | Display QR |
+| Device linking | Show or scan QR | Show QR | Show QR |
 | Full screen with auto-hiding controls | External display | Yes | Yes |
 | ADB installation | Install on TV | Receive APK | Install on phone or TV |
 
@@ -45,6 +45,15 @@ Send an Apple Music-style player to your TV with cover art, track details, synch
 - **Metrolist TV** supports queue control and synchronized lyrics. Install Bridge on both devices and allow incoming connections on the TV.
 - **Google Cast** works with a Chromecast receiver. Enable video streaming to see the player and lyrics. Video may add a few seconds of delay.
 - **Miracast** can display a separate player if your phone supports a secondary display. Screen mirroring behavior depends on your phone.
+
+### Move to a new Android phone
+
+1. Join the same Wi-Fi network on both phones. Keep both apps open until the transfer finishes.
+2. **New phone** — select **Transfer from old phone** on the last setup screen or in **Devices**. Allow local network access if prompted. A QR code appears for three minutes.
+3. **Old phone** — open **Devices → Scan QR code** and scan the new phone’s screen. Check the device name, approve the link and choose **Send a copy**.
+4. **New phone** — confirm **Restore and restart**. This replaces the current library, account and settings. Back them up first if you need to keep them. The old phone keeps its data.
+
+The profile can contain API keys and subscriptions. Only show the QR code to your own device. Downloaded audio files are excluded.
 
 ### Link devices and copy a profile
 

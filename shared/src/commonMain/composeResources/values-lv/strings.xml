@@ -508,8 +508,10 @@
     <string name="bridge_tv_crossfade_only">Šī televīzijas resursi ir ierobežoti. Crossfade ir pieejams vietējā uzlabojumam. Kompatibils telefon var apstrādāt AutoMix, kad tiek iecelts.</string>
     <string name="bridge_tv_light_mix">Šis televizors izmanto nelielu ritmu detekciju. Greizākais telefons var sajaukt skanējumu, kad izliek.</string>
     <string name="bridge_link_tv">Savienojiet mobilo telefonu</string>
+    <string name="bridge_receive_phone">Pārsūtīt no vecā tālruņa</string>
+    <string name="bridge_phone_scan_steps">Atver Metrolist uz tālruni. Uz ierīcēm un izvēlieties QR kodu skenēt. Sūti kopiju.</string>
     <string name="bridge_link_camera">Atver Metrolist uz tālruni. Uz ierīcēm un izvēlieties QR kodu skenēt.</string>
-    <string name="bridge_link_method">Apvieno televizoru vai datoru</string>
+    <string name="bridge_link_method">QR kods, savienojums un profila pārvietošana</string>
     <string name="bridge_link_details">Skaniet kodu uz ekrāna. Jūs varat kopiēt savu profilu pēc savietošanas.</string>
     <string name="bridge_link_direct">%1$s. savienojums?</string>
     <string name="bridge_link_trust">Šis ierīce būs spējīga sākt uzlabojumu un kontrolēt mūziku bez citu kodu. Tikai savienojiet ierīces, kam uzticēsiet.</string>

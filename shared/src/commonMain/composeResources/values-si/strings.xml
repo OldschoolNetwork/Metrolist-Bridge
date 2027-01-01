@@ -507,8 +507,10 @@
     <string name="bridge_tv_crossfade_only">මේ ටීවී එකේ සම්පත් සීමිතයි. ක් රොස්ෆේඩ් ප් රදේශීය ප් රදර්ශනය සඳහා ලබා ගත හැකිය. අනුකූල දුරකථනයකට ඇටෝමික්ස් ක් රියාත්මක කරන්න පුළුවන්.</string>
     <string name="bridge_tv_light_mix">මේ ටීවී එක භාවිතා කරන්නේ සැහැල්ලු ස්පන්දන හඳුනාගැනීම. වේගවත්ම දුරකථනයකට ඇඩෝව මිශ් ර කරන්න පුළුවන්.</string>
     <string name="bridge_link_tv">ඔයාගේ ෆෝන් එක සම්බන්ධ කරගන්න</string>
+    <string name="bridge_receive_phone">පැරණි දුරකථනයෙන් මාරු කරන්න</string>
+    <string name="bridge_phone_scan_steps">ඔයාගේ දුරකථනයෙන් Metrolist විවෘත කරන්න. උපාංග වෙත ගොස් QR කේතය Scan කරන්න තෝරන්න. පිටපතක් එවන්න.</string>
     <string name="bridge_link_camera">ඔයාගේ දුරකථනයෙන් Metrolist විවෘත කරන්න. උපාංග වෙත ගොස් QR කේතය Scan කරන්න තෝරන්න.</string>
-    <string name="bridge_link_method">රූපවාහිනිය හෝ පරිගණකය සම්බන්ධ කරන්න</string>
+    <string name="bridge_link_method">QR කේතය, යුගලනය සහ පැතිකඩ මාරු කිරීම</string>
     <string name="bridge_link_details">කේතය ස්කෑන් කරන්න. ලින්ක් කරපු ගමන් ඔයාගේ ප් රොෆයිල් එක පිටපත් කරන්න පුළුවන්.</string>
     <string name="bridge_link_direct">ලින්ක් %1$s?</string>
     <string name="bridge_link_trust">මේ උපාංගයට වෙනත් කේතයක් නැතිව සංගීතය නැවත ධාවනය කර පාලනය කරන්න පුළුවන්. ඔයා විශ්වාස කරන සබැඳි උපාංග විතරයි.</string>

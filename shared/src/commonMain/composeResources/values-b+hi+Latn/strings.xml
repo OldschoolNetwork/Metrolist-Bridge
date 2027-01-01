@@ -296,7 +296,7 @@
     <string name="settings_open_supported_links_title">Samarthit link kholein</string>
     <string name="settings_updates_title">Badlaw</string>
     <string name="settings_updates_available_description">Metrolist ki ek nayi badlaw uplabdh hai</string>
-    <string name="settings_about_title">Metrolist ke baare me</string>
+    <string name="settings_about_title">Metrolist Bridge ke baare me</string>
     <string name="settings_search_placeholder">Settings khoje</string>
     <string name="settings_search_no_results">Koi settings nahi mili</string>
     <string name="settings_search_no_results_desc">%1$s ke jaisi kuch nahi mili</string>
@@ -1161,8 +1161,10 @@
     <string name="bridge_tv_crossfade_only">is teevee ke paas seemit snsaadhan hain. krsaphed sthaaneey plebaik ke lie upalabdh hai. ek sngat phon kaasting ke dauraan tomiks ko snsaadhit kar sakataa hai.</string>
     <string name="bridge_tv_light_mix">is teevee men halke dhadkan kaa pataa lagaane kaa upayog kiyaa jaataa hai. ek tej phon kaasting ke dauraan diyo mishran kar sakataa hai.</string>
     <string name="bridge_link_tv">apanaa phon kanekt karen</string>
+    <string name="bridge_receive_phone">Puraane phone se transfer karein</string>
+    <string name="bridge_phone_scan_steps">apane phon par metrolist kholen. divaais par jaaen aur QR kod skain karen chunen. ek prati bhejen.</string>
     <string name="bridge_link_camera">apane phon par metrolist kholen. divaais par jaaen aur QR kod skain karen chunen.</string>
-    <string name="bridge_link_method">teevee yaa knpyootar ko kanekt karen</string>
+    <string name="bridge_link_method">kyooaar kod, jodee aur prophaail traansaphar</string>
     <string name="bridge_link_details">usake skreen par kod skain. link karane ke baad aap apanee prophaail ko kpee kar sakate hain.</string>
     <string name="bridge_link_direct">link %1$s?</string>
     <string name="bridge_link_trust">yah divaais plebaik shuroo kar sakataa hai aur binaa kisee any kod ke sngeet ko niyntrit kar sakataa hai. keval kanekt divaais aap bharosaa karate hain.</string>

@@ -294,7 +294,7 @@
     <string name="settings_open_supported_links_title">మద్దతు ఉన్న లింకులను తెరవండి</string>
     <string name="settings_updates_title">తాజాపరచులు</string>
     <string name="settings_updates_available_description">కొత్త Metrolist తాజాపరుచు వచ్చింది</string>
-    <string name="settings_about_title">Metrolist గురించి</string>
+    <string name="settings_about_title">Metrolist Bridge గురించి</string>
     <string name="settings_search_placeholder">సెట్టింగ్‌లను వెతకండి</string>
     <string name="settings_search_no_results">సెట్టింగ్‌లు ఏవీ దొరకలేదు</string>
     <string name="settings_search_no_results_desc">%1$s కోసం ఏవీ దోరకలేదు</string>
@@ -1114,8 +1114,10 @@
     <string name="bridge_tv_crossfade_only">ఈ టెలివిజన్ పరిమిత వనరులను కలిగి ఉంది. స్థానిక ప్లేబ్యాక్ కోసం క్రాస్ఫేడ్ అందుబాటులో ఉంది. ఒక అనుకూల ఫోన్ కాస్టింగ్ సమయంలో ఆటో మిక్స్ ప్రాసెస్ చేయవచ్చు.</string>
     <string name="bridge_tv_light_mix">ఈ టీవీ తేలికపాటి బీట్ డిటెక్షన్ను ఉపయోగిస్తుంది. ఒక వేగవంతమైన ఫోన్ కాస్టింగ్ సమయంలో ఆడియో మిక్స్ చేయవచ్చు.</string>
     <string name="bridge_link_tv">మీ ఫోన్ కనెక్ట్</string>
+    <string name="bridge_receive_phone">పాత ఫోన్ నుండి బదిలీ చేయండి</string>
+    <string name="bridge_phone_scan_steps">మీ ఫోన్ లో మెట్రోలిస్ట్ తెరవండి. పరికరాల కు వెళ్లి QR కోడ్ స్కాన్ ఎంచుకోండి. ఒక కాపీని పంపండి.</string>
     <string name="bridge_link_camera">మీ ఫోన్ లో మెట్రోలిస్ట్ తెరవండి. పరికరాల కు వెళ్లి QR కోడ్ స్కాన్ ఎంచుకోండి.</string>
-    <string name="bridge_link_method">ఒక టీవీ లేదా కంప్యూటర్ను లింక్ చేయండి</string>
+    <string name="bridge_link_method">QR కోడ్, జత మరియు ప్రొఫైల్ బదిలీ</string>
     <string name="bridge_link_details">దాని తెరపై కోడ్ స్కాన్. మీరు లింక్ తర్వాత మీ ప్రొఫైల్ను కాపీ చేయవచ్చు.</string>
     <string name="bridge_link_direct">లింక్ %1$s?</string>
     <string name="bridge_link_trust">ఈ పరికరం మరొక కోడ్ లేకుండా ప్లేబ్యాక్ను ప్రారంభించి సంగీతాన్ని నియంత్రించగలదు. మీరు విశ్వసించే పరికరాలను మాత్రమే లింక్ చేయండి.</string>

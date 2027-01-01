@@ -313,7 +313,7 @@
     <string name="settings_open_supported_links_title">Otevřít podporované odkazy</string>
     <string name="settings_updates_title">Aktualizace</string>
     <string name="settings_updates_available_description">Je dostupná nová aktualizace Metrolistu</string>
-    <string name="settings_about_title">O aplikaci Metrolist</string>
+    <string name="settings_about_title">O aplikaci Metrolist Bridge</string>
     <string name="settings_search_placeholder">Prohledat nastavení</string>
     <string name="settings_search_no_results">Nenalezena žádná nastavení</string>
     <string name="settings_search_no_results_desc">Žádné shody pro %1$s</string>
@@ -1400,7 +1400,7 @@
     <string name="menu_keyboard_shortcuts">Klávesové zkratky</string>
     <string name="menu_application_logs">Záznamy aplikace</string>
     <string name="menu_report_issue">Nahlásit problém…</string>
-    <string name="menu_about_metrolist">O aplikaci Metrolist</string>
+    <string name="menu_about_metrolist">O aplikaci Metrolist Bridge</string>
     <string name="menu_song">Skladba</string>
     <string name="menu_stop">Zastavit</string>
     <string name="menu_go_to_current_song">Přejít na současnou skladbu</string>
@@ -3143,8 +3143,10 @@
     <string name="bridge_tv_crossfade_only">Tato televize má omezené zdroje. Crossfade je k dispozici pro místní přehrávání. Kompatibilní telefon může zpracovávat AutoMix při odběru.</string>
     <string name="bridge_tv_light_mix">Tato televize používá lehké detekce rytmu. Rychlejší telefon dokáže při vysílání zmíchat zvuk.</string>
     <string name="bridge_link_tv">Připojte telefon</string>
+    <string name="bridge_receive_phone">Přenést ze starého telefonu</string>
+    <string name="bridge_phone_scan_steps">Otevři Metrolist na telefon. Přejděte do položky Přístroje a vyberte kód Scan QR. Pošlete kopii.</string>
     <string name="bridge_link_camera">Otevři Metrolist na telefon. Přejděte do položky Přístroje a vyberte kód Scan QR.</string>
-    <string name="bridge_link_method">Připojte televizor nebo počítač</string>
+    <string name="bridge_link_method">QR kód, párování a přenos profilu</string>
     <string name="bridge_link_details">Skenujte kód na jeho obrazovce. Můžete kopírovat svůj profil po propojení.</string>
     <string name="bridge_link_direct">Společnost %1$s?</string>
     <string name="bridge_link_trust">Toto zařízení bude schopno začít přehrávání a řídit hudbu bez dalšího kódu. Jen spojujte zařízení, kterým věříte.</string>

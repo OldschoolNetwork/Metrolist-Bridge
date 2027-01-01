@@ -167,6 +167,7 @@ private fun FinishActions(
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(Res.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))
         }
+        if (!LocalIsTv.current) com.metrolist.android.ui.PhoneTransferButton()
         Text(
             stringResource(Res.string.onboarding_settings_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

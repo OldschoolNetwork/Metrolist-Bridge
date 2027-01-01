@@ -292,7 +292,7 @@
     <string name="settings_open_supported_links_title">Öppna stödda länkar</string>
     <string name="settings_updates_title">Uppdateringar</string>
     <string name="settings_updates_available_description">En ny uppdatering för Metrolist finns tillgänglig</string>
-    <string name="settings_about_title">Om Metrolist</string>
+    <string name="settings_about_title">Om Metrolist Bridge</string>
     <string name="settings_search_placeholder">Sök i inställningar</string>
     <string name="settings_search_no_results">Inga inställningar hittades</string>
     <string name="settings_search_no_results_desc">Inga träffar för %1$s</string>
@@ -1292,7 +1292,7 @@
     <string name="menu_miniplayer">Minispelare</string>
     <string name="menu_keyboard_shortcuts">Kortkommandon</string>
     <string name="menu_report_issue">Rapportera ett fel…</string>
-    <string name="menu_about_metrolist">Om Metrolist</string>
+    <string name="menu_about_metrolist">Om Metrolist Bridge</string>
     <string name="menu_song">Sång</string>
     <string name="menu_stop">Stoppa</string>
     <string name="menu_shuffle_on">På</string>
@@ -1895,8 +1895,10 @@
     <string name="bridge_tv_crossfade_only">Den här TV-en har begränsade resurser. Crossfade är tillgänglig för lokal återspelning. En kompatibel telefon kan bearbeta AutoMix vid casting.</string>
     <string name="bridge_tv_light_mix">Den här TV-en använder lätt rytmdetektering. En snabbare telefon kan blanda ljudet när man kastar.</string>
     <string name="bridge_link_tv">Anslut din telefon</string>
+    <string name="bridge_receive_phone">Överför från gammal telefon</string>
+    <string name="bridge_phone_scan_steps">Öppna Metrolist på din telefon. Gå till Enheter och välj Scan QR-kod. Skicka en kopia.</string>
     <string name="bridge_link_camera">Öppna Metrolist på din telefon. Gå till Enheter och välj Scan QR-kod.</string>
-    <string name="bridge_link_method">Koppla in en TV eller dator</string>
+    <string name="bridge_link_method">QR-kod, parning och profilöverföring</string>
     <string name="bridge_link_details">Skanna koden på skärmen. Du kan kopiera din profil efter att ha länkat.</string>
     <string name="bridge_link_direct">Link %1$s?</string>
     <string name="bridge_link_trust">Denna enhet kommer att kunna starta uppspelning och styra musik utan annan kod. Bara länka enheter du litar på.</string>

@@ -49,6 +49,7 @@ data class DeviceConnectSettingsHost(
     val advancedProfile: (@Composable () -> Unit)? = null,
     val tvInstaller: (@Composable () -> Unit)? = null,
     val bridgeProfile: (@Composable () -> Unit)? = null,
+    val receivePhoneProfile: (@Composable () -> Unit)? = null,
 )
 
 @Composable
@@ -73,6 +74,11 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
         if (enabled && !host.permissionRequired) host.bridgeProfile?.let { content ->
             group("bridgeProfile", "") {
                 custom("bridgeLink", stringResource(Res.string.device_connect_title)) { content() }
+            }
+        }
+        host.receivePhoneProfile?.let { receive ->
+            group("receivePhone", "") {
+                custom("receivePhoneProfile", stringResource(Res.string.bridge_receive_phone)) { receive() }
             }
         }
         if (enabled) group("deviceConnectSettings", stringResource(Res.string.bridge_link_saved)) {

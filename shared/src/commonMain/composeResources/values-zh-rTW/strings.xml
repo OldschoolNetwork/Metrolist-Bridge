@@ -714,7 +714,7 @@
     <string name="settings_open_supported_links_title">開啟支緩的連結</string>
     <string name="settings_updates_title">更新</string>
     <string name="settings_updates_available_description">新的 Metrolist 更新可供下載</string>
-    <string name="settings_about_title">關於 Metrolist</string>
+    <string name="settings_about_title">關於 Metrolist Bridge</string>
     <string name="settings_search_placeholder">搜尋設定</string>
     <string name="settings_search_no_results">找不到該設定</string>
     <string name="settings_search_no_results_desc">找不到相對%1$s的項目</string>
@@ -1022,8 +1022,10 @@
     <string name="bridge_tv_crossfade_only">這台電視資源有限. 該網站可供本地播放. 隨便使用,</string>
     <string name="bridge_tv_light_mix">這台電視使用輕量節拍檢測. 快速的手機可以在播放時混合音频.</string>
     <string name="bridge_link_tv">聯繫您的電話</string>
+    <string name="bridge_receive_phone">從舊手機移轉</string>
+    <string name="bridge_phone_scan_steps">打開你的電話. 進入裝置,並選擇掃描QR圖碼. 發送一副.</string>
     <string name="bridge_link_camera">打開你的電話. 進入裝置,並選擇掃描QR圖碼.</string>
-    <string name="bridge_link_method">聯繫電視或電腦</string>
+    <string name="bridge_link_method">QR碼,配對和配置文件轉移</string>
     <string name="bridge_link_details">掃描其屏幕上的代碼. 在連結後可以複製您的個人資料.</string>
     <string name="bridge_link_direct">聯系 %1$s?</string>
     <string name="bridge_link_trust">這種裝置可以在沒有其他代碼的情况下開始播放和控制音樂. 只有你信任的連接設備.</string>

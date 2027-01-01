@@ -258,7 +258,7 @@
     <string name="settings_playback">Reprodukcija</string>
     <string name="settings_content_title">Sadržaj</string>
     <string name="settings_updates_title">Ažuriranja</string>
-    <string name="settings_about_title">O Metrolist-u</string>
+    <string name="settings_about_title">O Metrolist Bridge-u</string>
     <string name="settings_search_placeholder">Pretraži podešavanja</string>
     <string name="back">Nazad</string>
     <string name="appearance_title">Izgled</string>
@@ -1461,8 +1461,10 @@
     <string name="bridge_tv_crossfade_only">Ова телевизија има ограничене ресурсе. Кросфед је доступан за локално путовање. Компатибилан телефон може обрађивати аутомикс при кастинг.</string>
     <string name="bridge_tv_light_mix">Овај телевизор користи лагу детекцију удара. Бешки телефон може помешати аудио при кастинг.</string>
     <string name="bridge_link_tv">Подигни телефон</string>
+    <string name="bridge_receive_phone">Пренеси са старог телефона</string>
+    <string name="bridge_phone_scan_steps">Отвори метролиста на телефону. Отидите на Уреди и одаберете Сканирање QR кода. Пошаљи копију.</string>
     <string name="bridge_link_camera">Отвори метролиста на телефону. Отидите на Уреди и одаберете Сканирање QR кода.</string>
-    <string name="bridge_link_method">Спремај телевизор или рачунар</string>
+    <string name="bridge_link_method">КуР код, парење и пренос профила</string>
     <string name="bridge_link_details">Скан код на екрану. Можете копирати свој профил након повезивања.</string>
     <string name="bridge_link_direct">Линк %1$s?</string>
     <string name="bridge_link_trust">Овај уређај ће моћи да почне реплеј и контролише музику без другог кода. Само уређаји за поверење.</string>

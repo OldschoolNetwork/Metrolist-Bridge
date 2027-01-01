@@ -672,8 +672,10 @@
     <string name="bridge_tv_crossfade_only">Denne TV-en har begrensde ressursar. Crossfade er tilgjengelig for lokal avspilling. Ein kompatibel telefon kan behandle AutoMix når dei kastar.</string>
     <string name="bridge_tv_light_mix">Dette TV-apparatet nyttar lett vekt for å gje beat. Ein raskere telefon kan blanda saman lyd når dei kastar.</string>
     <string name="bridge_link_tv">Legg på telefonen</string>
+    <string name="bridge_receive_phone">Overfør frå gammal telefon</string>
+    <string name="bridge_phone_scan_steps">Åpne Metrolist på telefonen. Gå til Enhet og velg Scan QR-kode. Sende ein kopi.</string>
     <string name="bridge_link_camera">Åpne Metrolist på telefonen. Gå til Enhet og velg Scan QR-kode.</string>
-    <string name="bridge_link_method">Legg på TV eller datamaskin</string>
+    <string name="bridge_link_method">QR-kode, paring og profiloverføring</string>
     <string name="bridge_link_details">Scan koden på skjermen. Du kan kopiera profilen din etter å ha knytt.</string>
     <string name="bridge_link_direct">Link %1$s?</string>
     <string name="bridge_link_trust">Dette vil hjelpa til å starta oppspilling og styra musikk utan at ein annan kod skal ta til. berre knytte til enheter du stoler på.</string>

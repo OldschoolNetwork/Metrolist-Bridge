@@ -1,3 +1,9 @@
+# Metrolist Bridge 14.1.0-bridge.23
+
+- Transfer a profile from your old Android phone during setup or later in Devices.
+- Scan the new phone’s QR code with the old phone, then confirm the copy on both devices.
+- The About section now identifies Metrolist Bridge.
+
 # Metrolist Bridge 14.1.0-bridge.22
 
 - Switch servers without manually disconnecting in VPN or proxy mode.

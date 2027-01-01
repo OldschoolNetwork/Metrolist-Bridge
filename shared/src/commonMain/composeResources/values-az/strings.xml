@@ -244,8 +244,10 @@
     <string name="bridge_tv_crossfade_only">Bu televiziya məhdud resurslara malikdir. Crossfade yerli oynatma üçün mövcuddur. Uyğun bir telefon Qəsmə zamanı AutoMix-i işə sala bilər.</string>
     <string name="bridge_tv_light_mix">Bu televiziya yüngül döyüş aşkarlamasından istifadə edir. Daha sürətli bir telefon səsləmə zamanı səsləri qarışdıra bilər.</string>
     <string name="bridge_link_tv">Telefonunu bağla</string>
+    <string name="bridge_receive_phone">Köhnə telefondan köçür</string>
+    <string name="bridge_phone_scan_steps">Telefonunuzdakı Metrolist açın. Cihazlara gedin və QR kodunu skan edin seçin. Bir nüsxə göndər.</string>
     <string name="bridge_link_camera">Telefonunuzdakı Metrolist açın. Cihazlara gedin və QR kodunu skan edin seçin.</string>
-    <string name="bridge_link_method">Televizor və ya kompüter bağlayın</string>
+    <string name="bridge_link_method">QR kodu, cütləşmə və profil köçürülməsi</string>
     <string name="bridge_link_details">Kodu ekrandan skan edin. Profilinizi linkləndikdən sonra kopyalaya bilərsiniz.</string>
     <string name="bridge_link_direct">%1$s-ci bağlantı?</string>
     <string name="bridge_link_trust">Bu cihaz başqa bir kod olmadan musiqini oynatmağa və idarə etməyə qadir olacaq. Yalnız etibar etdiyiniz bağlantı cihazları.</string>
