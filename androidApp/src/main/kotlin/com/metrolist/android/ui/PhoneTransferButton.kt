@@ -29,7 +29,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
-internal fun PhoneTransferButton() {
+internal fun LegacyTransferButton() {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
     var denied by rememberSaveable { mutableStateOf(false) }
@@ -37,7 +37,7 @@ internal fun PhoneTransferButton() {
         denied = !granted
         open = granted
     }
-    FilledTonalButton(
+    TextButton(
         onClick = {
             val required = AndroidDeviceConnect.requiredLocalNetworkPermission()
             if (required != null && !AndroidDeviceConnect.canUseLocalNetwork(context)) {
@@ -48,8 +48,7 @@ internal fun PhoneTransferButton() {
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
-        Icon(MetrolistIcons.Outlined.Devices, contentDescription = null)
-        Text(stringResource(Res.string.bridge_receive_phone), Modifier.padding(start = 10.dp))
+        Text(stringResource(Res.string.move_old), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     if (denied) {
         AlertDialog(

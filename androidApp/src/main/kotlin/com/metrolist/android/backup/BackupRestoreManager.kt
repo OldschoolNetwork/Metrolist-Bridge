@@ -172,8 +172,8 @@ class BackupRestoreManager(
             }
         }
 
-    suspend fun backup(destination: File, profile: Boolean = false): Result<Unit> =
-        backup(profile) { archive ->
+    suspend fun backup(destination: File, profile: Boolean = false, parts: PhoneParts? = null): Result<Unit> =
+        backup(profile, parts) { archive ->
             val liveDatabase = context.getDatabasePath(BACKUP_DATABASE_ENTRY)
             val protectedPaths =
                 listOf(
@@ -193,7 +193,7 @@ class BackupRestoreManager(
             }
         }
 
-    private suspend fun backup(profile: Boolean = false, writeArchive: (File) -> Unit): Result<Unit> =
+    private suspend fun backup(profile: Boolean = false, parts: PhoneParts? = null, writeArchive: (File) -> Unit): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
                 DiscordTokenStore.migrateLegacyCredentials(context)
@@ -205,38 +205,42 @@ class BackupRestoreManager(
                 try {
                     val snapshot = File(staging, BACKUP_DATABASE_ENTRY)
                     val archive = File(staging, "backup.zip")
-                    createDatabaseSnapshot(File(databasePath), snapshot)
+                    if (parts?.library != false) createDatabaseSnapshot(File(databasePath), snapshot)
                     ZipOutputStream(archive.outputStream().buffered()).use { zip ->
-                        zip.putNextEntry(ZipEntry(BACKUP_MANIFEST_ENTRY))
-                        zip.write(
-                            json
-                                .encodeToString(
-                                    BackupManifest.serializer(),
-                                    BackupManifest(
-                                        BackupManifest.CURRENT_FORMAT_VERSION,
-                                        BackupPlatform.ANDROID,
-                                        readDatabaseVersion(snapshot),
-                                    ),
-                                ).toByteArray(),
-                        )
-                        zip.closeEntry()
+                        if (parts?.library != false) {
+                            zip.putNextEntry(ZipEntry(BACKUP_MANIFEST_ENTRY))
+                            zip.write(
+                                json
+                                    .encodeToString(
+                                        BackupManifest.serializer(),
+                                        BackupManifest(
+                                            BackupManifest.CURRENT_FORMAT_VERSION,
+                                            BackupPlatform.ANDROID,
+                                            readDatabaseVersion(snapshot),
+                                        ),
+                                    ).toByteArray(),
+                            )
+                            zip.closeEntry()
+                        }
                         zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
                         zip.write(
-                            json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray().also {
+                            json.encodeToString(PortableSettings.serializer(), parts?.filter(Settings.shared.exportBackupSettings()) ?: Settings.shared.exportBackupSettings()).toByteArray().also {
                                 check(it.size <= BackupArchiveLimits.SETTINGS_BYTES) { "Backup settings are too large" }
                             },
                         )
                         zip.closeEntry()
-                        if (profile) {
+                        if (profile && parts?.subscriptions != false) {
                             music.bridge.tunnel.SubscriptionStore(context).exportProfile()?.let { data ->
                                 zip.putNextEntry(ZipEntry("bridge-subscriptions.json"))
                                 zip.write(data)
                                 zip.closeEntry()
                             }
                         }
-                        zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
-                        snapshot.inputStream().buffered().use { it.copyTo(zip, BackupArchiveLimits.DATABASE_BYTES) }
-                        zip.closeEntry()
+                        if (parts?.library != false) {
+                            zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
+                            snapshot.inputStream().buffered().use { it.copyTo(zip, BackupArchiveLimits.DATABASE_BYTES) }
+                            zip.closeEntry()
+                        }
                     }
                     writeArchive(archive)
                 } finally {
@@ -249,7 +253,10 @@ class BackupRestoreManager(
 
     suspend fun restore(file: File, profile: Boolean = false, qrSender: String? = null): Result<Unit> = restoreInput(profile, qrSender) { file.inputStream() }
 
-    private suspend fun restoreInput(profile: Boolean = false, qrSender: String? = null, openInput: () -> InputStream?): Result<Unit> =
+    internal suspend fun restoreMove(file: File, move: IncomingMove) =
+        restoreInput(profile = true, move = move) { file.inputStream() }
+
+    private suspend fun restoreInput(profile: Boolean = false, qrSender: String? = null, move: IncomingMove? = null, openInput: () -> InputStream?): Result<Unit> =
         withContext(Dispatchers.IO) {
             var restoreStage = RestoreStage.READING_BACKUP
             val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
@@ -378,6 +385,11 @@ class BackupRestoreManager(
 
                     aliasJson?.let { restoredSettings = restoredSettings.withLegacyArtistNameAliases(it) }
 
+                    if (move != null) {
+                        check(foundDb == move.parts.library && foundSettings)
+                        restoredSettings = move.parts.filter(checkNotNull(restoredSettings))
+                        if (!move.parts.subscriptions) subscriptions = null
+                    }
                     if (foundDb) {
                         restoreStage = RestoreStage.VALIDATING_DATABASE
                         if (stagedWal.exists()) {
@@ -414,11 +426,12 @@ class BackupRestoreManager(
                         AndroidSQLiteDriver().open(stagedDb.path).use(::invalidateRestoredDataRepairs)
                     }
 
+                    move?.installSongs(stagedDb.takeIf { foundDb })
                     restoreStage = RestoreStage.INSTALLING_DATABASE
                     Settings.shared.flush()
                     pendingRestore(context).stage(
                         database = stagedDb.takeIf { foundDb },
-                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings, subscriptions, profile, qrSender)),
+                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings, subscriptions, profile, qrSender, move?.parts?.accounts ?: true, move?.parts?.library ?: true, move != null)),
                     )
                     stagedDb.delete()
                     stagedSettings.delete()
@@ -428,6 +441,8 @@ class BackupRestoreManager(
                     File(context.noBackupFilesDir, "bridge-transfer").listFiles()?.filter {
                         it.isFile && it.name.startsWith("bridge-") && it.extension == "zip"
                     }?.forEach { it.delete() }
+                    move?.committed()
+                    if (move != null) move.cleanup()
                     scheduleRestart()
                     withContext(Dispatchers.Main) {
                         Process.killProcess(Process.myPid())
@@ -612,6 +627,9 @@ class BackupRestoreManager(
         val subscriptions: String? = null,
         val profile: Boolean = false,
         val qrSender: String? = null,
+        val accounts: Boolean = true,
+        val library: Boolean = true,
+        val phoneMove: Boolean = false,
     )
 
     companion object {
@@ -655,7 +673,7 @@ class BackupRestoreManager(
                         emptyList()
                     }
                 if (request.settings == null) ArtistNameAliases.restore(emptyMap())
-                request.settings?.let(Settings.shared::importBackupSettings)
+                request.settings?.let { Settings.shared.importBackupSettings(it, request.accounts, request.library) }
                 if (request.hasDatabase) {
                     Settings.shared.restoreDatabaseLikes(likedSongs, request.settings?.entries?.mapTo(mutableSetOf()) { it.key })
                 }
@@ -665,7 +683,7 @@ class BackupRestoreManager(
                     store.write(store.decode(it.encodeToByteArray()))
                 }
             }
-            if (request.profile && request.hasDatabase && request.settings != null) {
+            if (request.profile && (request.hasDatabase || request.phoneMove) && request.settings != null) {
                 request.qrSender?.let {
                     com.metrolist.shared.deviceconnect.retainQrSender(it, previous)
                     Settings.shared.flush()

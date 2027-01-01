@@ -74,7 +74,7 @@ class BridgeScannerActivity : Activity(), TextureView.SurfaceTextureListener {
                 }.getOrNull()
                 view.post {
                     if (camera !== cam) return@post
-                    if (result != null && result.length <= 600 && result.startsWith("metrolist-bridge://pair?")) {
+                    if (result != null && result.length <= 600 && result.startsWith(if (intent.getBooleanExtra("move", false)) "metrolist-bridge://move?" else "metrolist-bridge://pair?")) {
                         setResult(RESULT_OK, Intent().putExtra("code", result))
                         finish()
                     } else view.postDelayed({ frame(cam) }, 120)

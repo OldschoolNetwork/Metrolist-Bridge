@@ -187,41 +187,6 @@ com.metrolist.android.playback.StageScreen(presentation)
                 }
             }
         }
-        val sessionId = playbackState.sessionId
-        val local = state.localDeviceId
-        val sender = if (playbackState.audioSinkId == local) playbackState.targetId else playbackState.controllerIds.firstOrNull()
-        if (sessionId != null && sender != null && sender != local &&
-            (playbackState.audioSinkId ?: playbackState.targetId) == local) {
-            val label = state.peers.firstOrNull { it.id == sender }?.name?.removePrefix("♫ ") ?: sender
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                FilledTonalButton(onClick = { manager.remote.endIncoming(sessionId, sender); onDismissRequest() }) {
-                    Text(stringResource(Res.string.bridge_end_sender, label))
-                }
-                TextButton(onClick = {
-                    Settings.shared.blockSender(sender, true)
-                    manager.remote.endIncoming(sessionId, sender)
-                    onDismissRequest()
-                }) { Text(stringResource(Res.string.bridge_block_sender, label)) }
-            }
-        }
-        val target = state.peers.firstOrNull { it.id == (playbackState.audioSinkId ?: playbackState.targetId) }
-        if (target != null && playerConnection != null) {
-            val systemVolume = com.metrolist.android.playback.TvVolume
-                val tvVolume by systemVolume.level.collectAsState()
-                Text(target.name.removePrefix("♫ "), color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium)
-            val volume by playerConnection.volume.collectAsState()
-            var slider by remember(target.id) { mutableStateOf<Float?>(null) }
-            val label = stringResource(Res.string.volume)
-            Slider(
-                value = slider ?: tvVolume ?: volume.coerceIn(0f, 1f),
-                onValueChange = { slider = it },
-                onValueChangeFinished = { slider?.let { value -> systemVolume.change?.invoke(value) ?: playerConnection.setVolume(value) }; slider = null },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { contentDescription = label },
-            )
-        }
         val stage by StageCast.state.collectAsState()
         val tvActive = stage.status != CastConnectionStatus.DISCONNECTED
         val active = if (tvActive) stage else castState
@@ -237,53 +202,90 @@ com.metrolist.android.playback.StageScreen(presentation)
             )
             return@AdaptiveModalBottomSheet
         }
-        if (Settings.shared.castEnabled && castState.status == CastConnectionStatus.DISCONNECTED) {
-            CastModePicker(
-                failure = stage.error,
-                retry = stage.device?.let { target ->
-                    { playerConnection?.castTo(target) ?: Unit }
-                },
-            )
-        }
-        if (!context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) &&
-            castState.status == CastConnectionStatus.DISCONNECTED && playbackState.sessionId == null
-        ) {
-            val displayManager = context.getSystemService(android.hardware.display.DisplayManager::class.java)
-            var displays by remember { mutableStateOf(displayManager?.let(TvDisplayRoute::available).orEmpty()) }
-            androidx.compose.runtime.DisposableEffect(displayManager) {
-                val observer = object : android.hardware.display.DisplayManager.DisplayListener {
-                    override fun onDisplayAdded(id: Int) = refresh()
-                    override fun onDisplayChanged(id: Int) = refresh()
-                    override fun onDisplayRemoved(id: Int) = refresh()
-                    fun refresh() { displays = displayManager?.let(TvDisplayRoute::available).orEmpty() }
-                }
-                displayManager?.registerDisplayListener(observer, null)
-                onDispose { displayManager?.unregisterDisplayListener(observer) }
-            }
-            val error = stringResource(Res.string.bridge_display_error)
-            val connected = TvDisplayRoute.name.value
-            if (connected != null) {
-                FilledTonalButton(onClick = TvDisplayRoute::stop) { Text(stringResource(Res.string.disconnect_cast) + " · " + connected) }
-            } else {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        runCatching {
-                            TvDisplayRoute.requestWireless()
-                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
-                        }.onFailure { android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show() }
-                    }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.bridge_wireless)) }
-                    FilledTonalButton(onClick = { mirror = true }, enabled = presentation != null,
-                        modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.bridge_mirror)) }
-                }
-                displays.forEach { display ->
-                    TextButton(onClick = {
-                        if (presentation != null && TvDisplayRoute.open(presentation, display)) onDismissRequest()
-                        else android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
-                    }) { Text(display.name) }
-                }
-            }
-        }
         ConnectedDevicesContent(
+            controls = {
+                val sessionId = playbackState.sessionId
+                val local = state.localDeviceId
+                val sender = if (playbackState.audioSinkId == local) playbackState.targetId else playbackState.controllerIds.firstOrNull()
+                if (sessionId != null && sender != null && sender != local &&
+                    (playbackState.audioSinkId ?: playbackState.targetId) == local) {
+                    val label = state.peers.firstOrNull { it.id == sender }?.name?.removePrefix("♫ ") ?: sender
+                    Column(Modifier.fillMaxWidth()) {
+                        FilledTonalButton(onClick = { manager.remote.endIncoming(sessionId, sender); onDismissRequest() }) {
+                            Text(stringResource(Res.string.bridge_end_sender, label))
+                        }
+                        TextButton(onClick = {
+                            Settings.shared.blockSender(sender, true)
+                            manager.remote.endIncoming(sessionId, sender)
+                            onDismissRequest()
+                        }) { Text(stringResource(Res.string.bridge_block_sender, label)) }
+                    }
+                }
+                val target = state.peers.firstOrNull { it.id == (playbackState.audioSinkId ?: playbackState.targetId) }
+                if (target != null && playerConnection != null) {
+                    val systemVolume = com.metrolist.android.playback.TvVolume
+                        val tvVolume by systemVolume.level.collectAsState()
+                        Text(target.name.removePrefix("♫ "), color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium)
+                    val volume by playerConnection.volume.collectAsState()
+                    var slider by remember(target.id) { mutableStateOf<Float?>(null) }
+                    val label = stringResource(Res.string.volume)
+                    Slider(
+                        value = slider ?: tvVolume ?: volume.coerceIn(0f, 1f),
+                        onValueChange = { slider = it },
+                        onValueChangeFinished = { slider?.let { value -> systemVolume.change?.invoke(value) ?: playerConnection.setVolume(value) }; slider = null },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                    )
+                }
+                if (Settings.shared.castEnabled && castState.status == CastConnectionStatus.DISCONNECTED) {
+                    CastModePicker(
+                        failure = stage.error,
+                        retry = stage.device?.let { target ->
+                            { playerConnection?.castTo(target) ?: Unit }
+                        },
+                    )
+                }
+                if (!context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) &&
+                    castState.status == CastConnectionStatus.DISCONNECTED && playbackState.sessionId == null
+                ) {
+                    val displayManager = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+                    var displays by remember { mutableStateOf(displayManager?.let(TvDisplayRoute::available).orEmpty()) }
+                    androidx.compose.runtime.DisposableEffect(displayManager) {
+                        val observer = object : android.hardware.display.DisplayManager.DisplayListener {
+                            override fun onDisplayAdded(id: Int) = refresh()
+                            override fun onDisplayChanged(id: Int) = refresh()
+                            override fun onDisplayRemoved(id: Int) = refresh()
+                            fun refresh() { displays = displayManager?.let(TvDisplayRoute::available).orEmpty() }
+                        }
+                        displayManager?.registerDisplayListener(observer, null)
+                        onDispose { displayManager?.unregisterDisplayListener(observer) }
+                    }
+                    val error = stringResource(Res.string.bridge_display_error)
+                    val connected = TvDisplayRoute.name.value
+                    if (connected != null) {
+                        FilledTonalButton(onClick = TvDisplayRoute::stop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.disconnect_cast) + " · " + connected) }
+                    } else {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = {
+                                runCatching {
+                                    TvDisplayRoute.requestWireless()
+                                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
+                                }.onFailure { android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show() }
+                            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.bridge_wireless)) }
+                            FilledTonalButton(onClick = { mirror = true }, enabled = presentation != null,
+                                modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.bridge_mirror)) }
+                        }
+                        displays.forEach { display ->
+                            TextButton(onClick = {
+                                if (presentation != null && TvDisplayRoute.open(presentation, display)) onDismissRequest()
+                                else android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_LONG).show()
+                            }) { Text(display.name) }
+                        }
+                    }
+                }
+            },
             modifier = Modifier.weight(1f),
             devices = castDevices,
             castState = castState,
@@ -312,10 +314,9 @@ com.metrolist.android.playback.StageScreen(presentation)
 @Composable
 private fun CastModePicker(failure: CastError?, retry: (() -> Unit)?) {
     var tv by Settings.shared::bridgeCastVideo
-    val modeHeight = minOf(198.dp, LocalConfiguration.current.screenHeightDp.dp * .40f)
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth().heightIn(max = modeHeight).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -539,7 +540,7 @@ fun rememberDeviceConnectSettingsHost(): DeviceConnectSettingsHost {
         onTransfer = manager.remote::transferTo,
         bridgeProfile = { LinkHero() },
         receivePhoneProfile = if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))
-            null else ({ com.metrolist.android.ui.PhoneTransferButton() }),
+            null else ({ com.metrolist.android.ui.PhoneTransferButton(setup = false) }),
         advancedProfile = { BridgeLinkButton() },
         state = manager.state,
         playbackState = manager.remote.state,
@@ -602,6 +603,21 @@ private fun MirrorWakePolicy() {
 private fun LinkHero() {
     val tv = com.metrolist.shared.ui.LocalIsTv.current
     val colors = MaterialTheme.colorScheme
+    if (!tv) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(Res.string.move_link), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.move_link_note), style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant)
+            androidx.compose.material3.Button(
+                onClick = { BridgeLinks.launchScanner = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) {
+                Icon(MetrolistIcons.Outlined.Cast, null, Modifier.size(20.dp))
+                Text(stringResource(Res.string.bridge_scan), Modifier.padding(start = 8.dp))
+            }
+        }
+        return
+    }
     val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
     androidx.compose.material3.Surface(
         color = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
@@ -611,20 +627,19 @@ private fun LinkHero() {
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             @Composable fun action() {
                 androidx.compose.material3.Button(onClick = {
-                    if (tv) BridgeLinks.showCode() else BridgeLinks.launchScanner = true
-                }, modifier = if (tv) Modifier.tvFocusHighlight(pill) else Modifier) {
+                    BridgeLinks.showCode()
+                }, modifier = Modifier.tvFocusHighlight(pill)) {
                     Icon(MetrolistIcons.Outlined.Devices, null, Modifier.size(20.dp))
-                    Text(stringResource(if (tv) Res.string.bridge_link_show else Res.string.bridge_scan), Modifier.padding(start = 8.dp))
+                    Text(stringResource(Res.string.bridge_link_show), Modifier.padding(start = 8.dp))
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (tv) Res.string.bridge_link_tv else Res.string.bridge_link_method),
+                Text(stringResource(Res.string.bridge_link_tv),
                     style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(if (tv) Res.string.bridge_link_confirm else Res.string.bridge_link_details),
+                Text(stringResource(Res.string.bridge_link_confirm),
                     style = MaterialTheme.typography.bodyMedium)
-                if (!tv) action()
             }
-            if (tv) action()
+            action()
         }
     }
 }

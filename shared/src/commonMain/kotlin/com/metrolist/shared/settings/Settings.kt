@@ -1307,11 +1307,31 @@ class Settings(
                     .toList(),
         )
 
-    fun importBackupSettings(backup: PortableSettings) {
+    fun selectPhoneSettings(data: PortableSettings, library: Boolean, preferences: Boolean, accounts: Boolean): PortableSettings {
+        val libraryKeys = setOf(
+            "likedSongsJson", "likedSongIds", "dislikedSongIds", "blockedSongIds", "blockedSongsJson",
+            "blockedArtistIds", "blockedArtistsJson", ArtistNameAliasesJsonKey, LikedSongsOrderCustomizedKey,
+            LikedSongsCustomOrdersJsonKey, LikedSongsRecencyJsonKey, DatabaseLikesRecoveryVersionKey,
+        )
+        return data.copy(entries = data.entries.filter {
+            when (it.key) {
+                in backupExcludedKeys, PendingSongVotesJsonKey -> false
+                in backupCredentialKeys, LikedSongsOrderAccountKey -> accounts
+                in libraryKeys -> library
+                else -> preferences
+            }
+        })
+    }
+
+    fun importBackupSettings(backup: PortableSettings, accounts: Boolean = true, library: Boolean = true) {
         validatePortableSettings(backup)
         val normalized =
             backup.copy(entries = backup.entries.map { it.copy(value = normalizeLegacyStringSetting(it.key, it.value)) })
-        importSettings(normalized, backupExcludedKeys, backupCredentialKeys + ArtistNameAliasesJsonKey)
+        val removed = buildSet {
+            if (accounts) addAll(backupCredentialKeys)
+            if (library) add(ArtistNameAliasesJsonKey)
+        }
+        importSettings(normalized, backupExcludedKeys, removed)
     }
 
     fun restoreBackupSettingsSnapshot(snapshot: PortableSettings) {
@@ -1593,6 +1613,7 @@ class Settings(
             "blockedCastSenders",
                     DeviceConnectExperimentalEnabledKey,
                     "deviceConnectDeviceId",
+            "deviceConnectDeviceName",
                     "deviceConnectLastUsedDeviceId",
                     "listenTogetherAutoJoinPairedRoom",
                     "cachedAvailableUpdateJson",

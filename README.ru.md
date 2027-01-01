@@ -11,7 +11,7 @@
 
 **[Android / TV · APK](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist.apk)** · **[TV · ARM 32-bit](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest/download/Metrolist-Bridge-TV-arm32.apk)** · **[Windows x64 · EXE](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/latest)** · [GitHub Releases](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases)
 
-**[Bridge 23](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.23)** · Перенос профиля между телефонами Android по QR-коду на последнем шаге настройки или позже в «Устройствах».
+**[Bridge 24](https://github.com/OldschoolNetwork/Metrolist-Bridge/releases/tag/v14.1.0-bridge.24)** · [Перенос между телефонами](docs/phone-transfer.md#перенос-на-новый-телефон) по Wi-Fi или USB с выбором данных. Скачанные треки можно [сохранить на ПК через ADB](docs/phone-transfer.md#управление-по-adb-с-пк).
 
 У Bridge свой пакет Android и отдельный канал обновлений. Для Windows откройте релиз и выберите установщик с окончанием `.exe`. На телевизоре с 32-битным ARM используйте APK для ARM32.
 

@@ -47,7 +47,7 @@ private fun number(id: String) = (id.hashCode().toUInt() % 1000000u).toString().
 
 @Composable
 fun BridgeLinkButton() {
-    FilledTonalButton(onClick = { BridgeLinks.open = true }, modifier = Modifier.padding(12.dp)) {
+    FilledTonalButton(onClick = { BridgeLinks.open = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 48.dp)) {
         Text(stringResource(Res.string.bridge_pair_open))
     }
 }
@@ -63,11 +63,19 @@ fun BridgeLinkCode(id: String) {
 @Composable
 internal fun LinkQr(id: String, secret: String = "", address: String = "", name: String = "",
     side: androidx.compose.ui.unit.Dp = 156.dp) {
-    val matrix = remember(id, secret, address, name) {
+    val payload = remember(id, secret, address, name) {
         fun encode(value: String) = java.net.URLEncoder.encode(value, "UTF-8")
         val uri = "metrolist-bridge://pair?id=" + encode(id) +
             (if (secret.isEmpty()) "" else "&key=$secret") +
             (if (address.isEmpty()) "" else "&address=" + encode(address) + "&name=" + encode(name.take(28)))
+        uri
+    }
+    TransferQr(payload, side)
+}
+
+@Composable
+fun TransferQr(uri: String, side: androidx.compose.ui.unit.Dp) {
+    val matrix = remember(uri) {
         QRCodeWriter().encode(uri, BarcodeFormat.QR_CODE, 1, 1)
     }
     Canvas(Modifier.size(side).background(Color.White)) {
@@ -177,7 +185,7 @@ fun BridgeLinkHost(
                 }
             }
             Column(Modifier.fillMaxWidth().then(tvKeys).verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
                 if (busy) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -210,11 +218,11 @@ fun BridgeLinkHost(
                     }, enabled = BridgeProfile.normalize(key).length in setOf(16, 24)) { Text(stringResource(Res.string.bridge_pair_send)) }
                     TextButton({ selected = ""; key = "" }) { Text(stringResource(Res.string.bridge_pair_select)) }
                 } else {
-                    if (scanQr != null) Button(scanQr) { Text(stringResource(Res.string.bridge_scan)) }
+                    if (scanQr != null) Button(scanQr, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.bridge_scan)) }
                     if (selected.isNotEmpty()) Text(stringResource(Res.string.bridge_pair_missing))
                     if (state.enabled && state.localDeviceId.isNotEmpty()) {
                         if (!pinned) {
-                            Text(state.localDeviceName + " · " + number(state.localDeviceId), style = MaterialTheme.typography.titleLarge)
+                            Text(state.localDeviceName + " · " + number(state.localDeviceId), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LinkQr(state.localDeviceId) }
                         }
                         Text(stringResource(Res.string.bridge_pair_pair_help), style = MaterialTheme.typography.bodySmall)
@@ -225,7 +233,7 @@ fun BridgeLinkHost(
                             received = temp
                         } }, modifier = Modifier.focusRequester(actions), enabled = state.localAddress.isNotBlank()) { Text(stringResource(Res.string.bridge_pair_receive)) }
                         OutlinedTextField(input, { input = it.filter(Char::isDigit).take(6) },
-                            label = { Text(stringResource(Res.string.bridge_pair_enter)) }, singleLine = true)
+                            modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.bridge_pair_enter)) }, singleLine = true)
                         TextButton({
                             val match = state.peers.singleOrNull { number(it.id) == input }
                             if (match == null) { manager.rescan(); message = Res.string.bridge_pair_missing }
@@ -241,19 +249,19 @@ fun BridgeLinkHost(
                     Text(stringResource(Res.string.bridge_pair_drive))
                     Text(stringResource(Res.string.bridge_pair_account), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(password, { password = it.take(128) },
-                        label = { Text(stringResource(Res.string.bridge_pair_password)) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.bridge_pair_password)) },
                         singleLine = true, visualTransformation = PasswordVisualTransformation())
                     Button({ task {
                         val bytes = encrypted(password)
                         if (saveFile(bytes)) message = Res.string.bridge_pair_saved
-                    } }, enabled = password.length >= 12) { Text(stringResource(Res.string.bridge_pair_save)) }
+                    } }, modifier = Modifier.fillMaxWidth(), enabled = password.length >= 12) { Text(stringResource(Res.string.bridge_pair_save)) }
                     OutlinedButton({ task {
                         val bytes = openFile()
                         if (bytes != null) {
                             withContext(Dispatchers.IO) { BridgeProfile.unseal(bytes, password, temp) }
                             received = temp
                         }
-                    } }, enabled = password.length >= 12) { Text(stringResource(Res.string.bridge_pair_load)) }
+                    } }, modifier = Modifier.fillMaxWidth(), enabled = password.length >= 12) { Text(stringResource(Res.string.bridge_pair_load)) }
                 }
             }
     }

@@ -90,6 +90,7 @@ fun ConnectedDevicesContent(
     permissionRequired: Boolean = false,
     onOpenIntegrations: (() -> Unit)? = null,
     closeButtonModifier: Modifier = Modifier,
+    controls: (@Composable () -> Unit)? = null,
 ) {
     val activeCast = castState.device.takeIf { Settings.shared.castEnabled && castState.status != CastConnectionStatus.DISCONNECTED }
     val availableCast = devices.filter { Settings.shared.castEnabled && it.id != activeCast?.id }
@@ -99,7 +100,7 @@ fun ConnectedDevicesContent(
     val empty = activeCast == null && activePeer == null && availableCast.isEmpty() && availablePeers.isEmpty()
     val connectingLabel = stringResource(Res.string.scrobble_connecting)
     Column(
-        modifier.fillMaxWidth().verticalScrollWithDrag(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().verticalScrollWithDrag(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -109,7 +110,7 @@ fun ConnectedDevicesContent(
                 ),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier =
-                    Modifier.weight(1f).semantics {
+                    Modifier.weight(1f).padding(end = 12.dp).semantics {
                         heading()
                     },
             )
@@ -117,6 +118,7 @@ fun ConnectedDevicesContent(
                 Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.close))
             }
         }
+        controls?.invoke()
         if (empty) {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 20.dp),

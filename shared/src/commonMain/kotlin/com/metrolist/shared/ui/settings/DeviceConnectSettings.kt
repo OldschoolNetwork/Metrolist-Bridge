@@ -71,14 +71,23 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
         icon = MetrolistIcons.Outlined.Devices,
         tone = SettingsTone.BLUE,
     ) {
-        if (enabled && !host.permissionRequired) host.bridgeProfile?.let { content ->
+        val link = host.bridgeProfile.takeIf { enabled && !host.permissionRequired }
+        val receive = host.receivePhoneProfile
+        if (receive != null) {
             group("bridgeProfile", "") {
-                custom("bridgeLink", stringResource(Res.string.device_connect_title)) { content() }
+                custom("bridgeLink", stringResource(Res.string.device_connect_title)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        link?.invoke()
+                        if (link != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(stringResource(Res.string.move_move_note), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        receive()
+                    }
+                }
             }
-        }
-        host.receivePhoneProfile?.let { receive ->
-            group("receivePhone", "") {
-                custom("receivePhoneProfile", stringResource(Res.string.bridge_receive_phone)) { receive() }
+        } else if (link != null) {
+            group("bridgeProfile", "") {
+                custom("bridgeLink", stringResource(Res.string.device_connect_title)) { link() }
             }
         }
         if (enabled) group("deviceConnectSettings", stringResource(Res.string.bridge_link_saved)) {
@@ -99,7 +108,7 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
             }
             if (playbackState.error != null || (playbackState.sessionId != null && !playbackState.playbackAvailable)) {
                 custom("deviceConnectPlaybackStatus", stringResource(Res.string.device_connect_title)) {
-                    Column(Modifier.padding(16.dp)) { DeviceConnectPlaybackStatus(playbackState) }
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) { DeviceConnectPlaybackStatus(playbackState) }
                 }
             }
             if (state.peers.isEmpty() && offlinePairedDevices.isEmpty() && !state.serverFailed && !state.discoveryFailed) {
@@ -218,7 +227,7 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
             }
             custom("deviceConnectDirect", stringResource(Res.string.device_connect_direct_title), enabled = state.serverRunning) {
                 if (enabled) {
-                    Column(Modifier.padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         if (state.serverRunning) {
                             DeviceConnectDirectConnection(state, host.onConnectDirect)
                         } else {
@@ -245,7 +254,7 @@ private fun DeviceRow(name: String, type: String, status: String, active: Boolea
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(onClick = transfer, modifier = Modifier.weight(1f).tvFocusHighlight(shape), shape = shape,
                 color = if (active) color.primaryContainer else androidx.compose.ui.graphics.Color.Transparent) {
-                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(MetrolistIcons.Outlined.Cast, stringResource(if (active) Res.string.disconnect_cast else Res.string.cast), tint = color.primary)
                     Column {

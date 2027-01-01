@@ -181,6 +181,7 @@ class App :
         super.onCreate()
         Timber.plant(AppFailureTree())
         instance = this
+        com.metrolist.shared.deviceconnect.loadAndroidDeviceName(this)
         AndroidContextProvider.applicationContext = applicationContext
         val processName = currentProcessName()
         if (processName == packageName) {

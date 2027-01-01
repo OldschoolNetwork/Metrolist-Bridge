@@ -91,23 +91,23 @@ internal fun TvInstallerCard() {
     var expanded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var success by remember { mutableStateOf<Boolean?>(null) }
-    ElevatedCard(Modifier.fillMaxWidth().padding(12.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Surface(Modifier.fillMaxWidth(), color = androidx.compose.ui.graphics.Color.Transparent) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Android TV  ·  Google TV", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             Text(stringResource(Res.string.bridge_tv_install), style = MaterialTheme.typography.titleLarge)
             if (!expanded) {
-                FilledTonalButton({ expanded = true }) { Text(stringResource(Res.string.connect)) }
+                FilledTonalButton({ expanded = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(Res.string.connect)) }
                 return@Column
             }
-            Text(stringResource(Res.string.bridge_tv_guide))
-            OutlinedTextField(host, { host = it.trim().take(15) }, enabled = !busy, label = { Text("IP") }, singleLine = true)
+            Text(stringResource(Res.string.bridge_tv_guide), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(host, { host = it.trim().take(15) }, enabled = !busy, label = { Text("IP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, enabled = !busy,
-                label = { Text(stringResource(Res.string.bridge_tv_port)) }, singleLine = true)
+                label = { Text(stringResource(Res.string.bridge_tv_port)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(pairing, { pairing = it.filter(Char::isDigit).take(5) }, enabled = !busy,
-                label = { Text(stringResource(Res.string.bridge_tv_pair_port)) }, singleLine = true)
+                label = { Text(stringResource(Res.string.bridge_tv_pair_port)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (pairing.isNotEmpty()) OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) },
                 visualTransformation = PasswordVisualTransformation(), enabled = !busy,
-                label = { Text(stringResource(Res.string.bridge_pair_enter)) }, singleLine = true)
+                label = { Text(stringResource(Res.string.bridge_pair_enter)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             success?.let {
                 Text(stringResource(if (it) Res.string.bridge_tv_installed else Res.string.bridge_tv_install_error))
@@ -128,9 +128,10 @@ internal fun TvInstallerCard() {
                     catch (_: Exception) { success = false }
                     finally { busy = false }
                 }
-            }, enabled = !busy && host.isNotBlank() && port.isNotBlank() && (pairing.isEmpty() || code.length == 6)) {
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !busy && host.isNotBlank() && port.isNotBlank() && (pairing.isEmpty() || code.length == 6)) {
                 Text(stringResource(Res.string.bridge_tv_install))
             }
+            TextButton({ expanded = false }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(Res.string.close)) }
         }
     }
 }
